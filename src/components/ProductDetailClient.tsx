@@ -1,0 +1,212 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { useCart } from "@/context/CartContext";
+import { formatRupees, type Product } from "@/data/products";
+import { Icon } from "./Icon";
+import { ProductCard } from "./ProductCard";
+import { SnackImage } from "./SnackImage";
+
+type ProductDetailClientProps = {
+  product: Product;
+  related: Product[];
+};
+
+const SPICE_LABELS: Record<Product["spiceLevel"], string> = {
+  mild: "Classic & Mild",
+  medium: "Balanced Pepper / Tang",
+  fiery: "Fiery Kanthari Heat",
+  sweet: "Traditional Jaggery Sweet",
+};
+
+export function ProductDetailClient({
+  product,
+  related,
+}: ProductDetailClientProps) {
+  const router = useRouter();
+  const { addToCart } = useCart();
+  const [quantity, setQuantity] = useState(1);
+
+  const handleBuyNow = () => {
+    addToCart(product, quantity, false);
+    router.push("/checkout");
+  };
+
+  return (
+    <main className="bg-cream">
+      <div className="border-b border-[rgba(21,59,39,0.22)] px-5 py-4 text-xs font-bold uppercase tracking-[0.08em] text-muted md:px-[5%]">
+        <Link href="/" className="hover:text-ink">
+          Home
+        </Link>{" "}
+        /{" "}
+        <Link href="/shop" className="hover:text-ink">
+          Shop
+        </Link>{" "}
+        / <span className="text-ink">{product.name}</span>
+      </div>
+
+      <section className="grid grid-cols-1 border-b border-[rgba(21,59,39,0.22)] md:grid-cols-2">
+        <div
+          className="relative flex min-h-[420px] items-center justify-center overflow-hidden border-b border-[rgba(21,59,39,0.22)] md:min-h-[620px] md:border-b-0 md:border-r"
+          style={{ backgroundColor: product.accent }}
+        >
+          {product.badge && (
+            <span className="absolute left-5 top-5 z-3 rounded-[20px] bg-paper px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-[0.09em] text-ink">
+              {product.badge}
+            </span>
+          )}
+          <SnackImage
+            image={product.image}
+            alt={`${product.name} — ${product.subtitle}`}
+            className="h-full max-h-[620px] w-full object-cover object-center"
+            eager
+          />
+        </div>
+
+        <div className="flex flex-col justify-center bg-paper px-5 py-10 md:px-[6vw] md:py-16">
+          <div className="mb-3 flex flex-wrap items-center gap-3">
+            <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
+              {product.category === "chips"
+                ? "Kerala Banana Chips"
+                : product.category === "jars"
+                  ? "Snack Jar Collection"
+                  : "Traditional Sweets"}
+            </span>
+            <span className="rounded-full bg-light-green px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-ink">
+              {product.stock > 0 ? "In stock" : "Out of stock"}
+            </span>
+          </div>
+
+          <h1 className="font-display text-[clamp(44px,6vw,74px)] font-black uppercase leading-[0.92] tracking-[-0.04em] text-ink">
+            {product.name}
+          </h1>
+          <p className="mt-2 text-base font-medium text-muted">
+            {product.subtitle}
+          </p>
+
+          <div className="mt-6 flex items-baseline gap-3">
+            <strong className="font-display text-4xl font-black text-ink">
+              {formatRupees(product.price)}
+            </strong>
+            {product.compareAtPrice && (
+              <span className="text-base text-muted line-through">
+                {formatRupees(product.compareAtPrice)}
+              </span>
+            )}
+            <span className="text-xs font-bold uppercase tracking-[0.08em] text-muted">
+              Incl. of all taxes
+            </span>
+          </div>
+
+          <p className="mt-6 max-w-xl text-base leading-relaxed text-ink">
+            {product.description}
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="flex h-14 items-center border border-ink bg-cream">
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                aria-label="Decrease quantity"
+                className="flex h-full w-12 items-center justify-center border-0 bg-transparent text-ink hover:bg-yellow"
+              >
+                <Icon name="minus" size={16} />
+              </button>
+              <span className="w-10 text-center text-sm font-extrabold text-ink">
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                aria-label="Increase quantity"
+                className="flex h-full w-12 items-center justify-center border-0 bg-transparent text-ink hover:bg-yellow"
+              >
+                <Icon name="plus" size={16} />
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => addToCart(product, quantity, true)}
+              className="inline-flex min-h-14 flex-1 items-center justify-center gap-4 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
+            >
+              Add to bag · {formatRupees(product.price * quantity)}
+              <Icon name="plus" size={18} className="brightness-0 invert" />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleBuyNow}
+              className="inline-flex min-h-14 items-center justify-center gap-3 border-2 border-ink bg-yellow px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
+            >
+              Buy now
+              <Icon name="arrow" size={18} />
+            </button>
+          </div>
+
+          <div className="mt-10 grid grid-cols-1 gap-3 border-t border-[rgba(21,59,39,0.22)] pt-7 text-sm">
+            <div className="flex justify-between gap-4 border-b border-[rgba(21,59,39,0.12)] pb-3">
+              <span className="font-bold uppercase tracking-[0.08em] text-muted">
+                Flavor Profile
+              </span>
+              <span className="font-bold text-ink">
+                {SPICE_LABELS[product.spiceLevel]}
+              </span>
+            </div>
+            <div className="flex justify-between gap-4 border-b border-[rgba(21,59,39,0.12)] pb-3">
+              <span className="font-bold uppercase tracking-[0.08em] text-muted">
+                Pack Weight
+              </span>
+              <span className="font-bold text-ink">{product.weightLabel}</span>
+            </div>
+            <div className="border-b border-[rgba(21,59,39,0.12)] pb-3">
+              <span className="block font-bold uppercase tracking-[0.08em] text-muted">
+                Ingredients
+              </span>
+              <p className="mt-1 text-ink">{product.ingredients}</p>
+            </div>
+            <p className="pt-1 text-xs font-bold uppercase tracking-[0.08em] text-green">
+              Freshly packed in Kollam, Kerala · Free shipping over ₹499 ·
+              Razorpay UPI / Cards / COD
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <section className="px-5 py-16 md:px-[5%] md:py-24">
+          <div className="mb-10 flex items-end justify-between">
+            <div>
+              <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
+                Pair it with
+              </p>
+              <h2 className="font-display text-[clamp(40px,5vw,64px)] font-black uppercase leading-[0.91] tracking-[-0.04em] text-ink">
+                More from the shelf.
+              </h2>
+            </div>
+            <Link
+              href="/shop"
+              className="hidden items-center gap-2 border-b-2 border-ink pb-1 text-xs font-extrabold uppercase tracking-[0.08em] text-ink md:inline-flex"
+            >
+              All snacks <Icon name="arrow" size={16} />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-4 md:gap-[18px]">
+            {related.map((item) => (
+              <ProductCard
+                key={item.id}
+                product={item}
+                jars={item.category === "jars"}
+                onAdd={(p) => addToCart(p, 1, true)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}
+

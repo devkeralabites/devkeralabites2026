@@ -1,0 +1,7 @@
+# Treat binary image assets as normal binary files (no Git LFS required on Hostinger/CI)
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.svg text eol=lf

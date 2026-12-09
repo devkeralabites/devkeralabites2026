@@ -1,0 +1,47 @@
+import type { Metadata } from "next";
+import { MarqueeBanner } from "@/components/MarqueeBanner";
+import { ShopCatalogClient } from "@/components/ShopCatalogClient";
+import { getCatalogProducts } from "@/lib/db";
+
+export const metadata: Metadata = {
+  title: "Shop All Kerala Snacks",
+  description:
+    "Browse Kerala Bites banana chips, spicy potato sticks, jackfruit chips, maduraseva, and traditional sesame sweets.",
+};
+
+export const dynamic = "force-dynamic";
+
+export default async function ShopPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const params = await searchParams;
+  const products = await getCatalogProducts();
+
+  return (
+    <main>
+      <section className="border-b border-[rgba(21,59,39,0.22)] bg-light-green px-5 py-14 md:px-[5%] md:py-20">
+        <p className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
+          Small-batch Kerala pantry
+        </p>
+        <h1 className="max-w-3xl font-display text-[clamp(52px,10vw,96px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-ink">
+          Shop all <em className="italic text-green">crunch.</em>
+        </h1>
+        <p className="mt-4 max-w-xl text-base leading-relaxed text-ink">
+          Cooked in pure coconut oil in Chathannoor, Kerala. Free shipping across
+          India on orders above ₹499, or 10% off with code{" "}
+          <strong className="underline">CRUNCH10</strong>.
+        </p>
+      </section>
+
+      <MarqueeBanner />
+
+      <ShopCatalogClient
+        products={products}
+        initialCategory={params.category || "all"}
+      />
+    </main>
+  );
+}
+

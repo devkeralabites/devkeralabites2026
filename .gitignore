@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js build outputs
+.next/
+out/
+next-env.d.ts
+
+# Build & TypeScript caches
+dist/
+build/
+.cache/
+*.tsbuildinfo
+
+# Environment variables (keep .env.example tracked)
+.env*
+!.env.example
+
+# Logs & temp files
+*-debug.log*
+logs/
+*.log
+.tmp-*
+
+# Legacy Vite / Figma Make / platform artifacts
+.vite/
+vite.config.*.timestamp-*
+.claude-replay.*
+/.figma/
+/.plugins/
+/.opencode-skills/
