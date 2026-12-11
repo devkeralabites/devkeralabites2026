@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { MarqueeBanner } from "@/components/MarqueeBanner";
 import { ShopCatalogClient } from "@/components/ShopCatalogClient";
-import { getCatalogProducts } from "@/lib/db";
+import { getCatalogProducts, getSiteContentFromDb } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Shop All Kerala Snacks",
@@ -17,7 +17,13 @@ export default async function ShopPage({
   searchParams: Promise<{ category?: string }>;
 }) {
   const params = await searchParams;
-  const products = await getCatalogProducts();
+  const [products, siteContent] = await Promise.all([
+    getCatalogProducts(),
+    getSiteContentFromDb(),
+  ]);
+  const marqueeItems = (siteContent.bySection.marquee ?? [])
+    .map((item) => item.title)
+    .filter((label): label is string => Boolean(label));
 
   return (
     <main>
@@ -30,12 +36,11 @@ export default async function ShopPage({
         </h1>
         <p className="mt-4 max-w-xl text-base leading-relaxed text-ink">
           Cooked in pure coconut oil in Chathannoor, Kerala. Free shipping across
-          India on orders above ₹499, or 10% off with code{" "}
-          <strong className="underline">CRUNCH10</strong>.
+          India on orders above ₹499.
         </p>
       </section>
 
-      <MarqueeBanner />
+      <MarqueeBanner items={marqueeItems} />
 
       <ShopCatalogClient
         products={products}

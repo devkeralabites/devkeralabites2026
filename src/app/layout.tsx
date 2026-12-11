@@ -1,7 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, DM_Sans } from "next/font/google";
 import { StoreShell } from "@/components/StoreShell";
+import { AuthProvider } from "@/context/AuthContext";
 import { CartProvider } from "@/context/CartContext";
+import { getCatalogProducts, getSiteContentFromDb } from "@/lib/db";
 import "./globals.css";
 
 const barlowCondensed = Barlow_Condensed({
@@ -20,6 +22,12 @@ const dmSans = DM_Sans({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+};
+
 export const metadata: Metadata = {
   title: {
     default: "Kerala Bites — Pure Crunch, The Kerala Way",
@@ -32,20 +40,29 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export const dynamic = "force-dynamic";
+
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const [products, siteContent] = await Promise.all([
+    getCatalogProducts(),
+    getSiteContentFromDb(),
+  ]);
+
   return (
     <html
       lang="en"
       className={`${barlowCondensed.variable} ${dmSans.variable}`}
     >
-      <body className="antialiased overflow-x-hidden">
-        <CartProvider>
-          <StoreShell>{children}</StoreShell>
-        </CartProvider>
+      <body className="antialiased overflow-x-clip">
+        <AuthProvider>
+          <CartProvider products={products}>
+            <StoreShell siteContent={siteContent}>{children}</StoreShell>
+          </CartProvider>
+        </AuthProvider>
       </body>
     </html>
   );

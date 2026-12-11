@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
+import { useAuth } from "@/context/AuthContext";
+import type { SiteContentItem } from "@/lib/db";
 import { Icon } from "./Icon";
 import { SnackImage } from "./SnackImage";
 
 type MobileMenuDrawerProps = {
   open: boolean;
+  brand?: SiteContentItem;
   onClose: () => void;
 };
 
@@ -15,11 +18,17 @@ const MOBILE_LINKS = [
   { href: "/shop?category=jars", label: "Snack jars" },
   { href: "/story", label: "Our story" },
   { href: "/orders", label: "Track order" },
+  { href: "/account", label: "My account" },
   { href: "/contact", label: "Contact" },
   { href: "/cart", label: "Your bag" },
 ];
 
-export function MobileMenuDrawer({ open, onClose }: MobileMenuDrawerProps) {
+export function MobileMenuDrawer({
+  open,
+  brand,
+  onClose,
+}: MobileMenuDrawerProps) {
+  const { user, openAuthModal } = useAuth();
   useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -49,8 +58,8 @@ export function MobileMenuDrawer({ open, onClose }: MobileMenuDrawerProps) {
       >
         <div className="flex items-start justify-between border-b border-[rgba(21,59,39,0.22)] pb-6">
           <SnackImage
-            image="logo"
-            alt="Kerala Bites"
+            image="/logo/logo.webp"
+            alt={brand?.title || "Brand logo"}
             className="h-16 w-auto object-contain"
           />
           <button
@@ -64,16 +73,30 @@ export function MobileMenuDrawer({ open, onClose }: MobileMenuDrawerProps) {
         </div>
 
         <nav className="flex flex-col">
-          {MOBILE_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={onClose}
-              className="border-b border-[rgba(21,59,39,0.22)] py-[16px] font-display text-[36px] font-extrabold uppercase leading-none text-ink transition-opacity duration-200 hover:opacity-65"
-            >
-              {link.label}
-            </Link>
-          ))}
+          {MOBILE_LINKS.map((link) =>
+            link.href === "/account" && !user ? (
+              <button
+                key={link.href}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  openAuthModal();
+                }}
+                className="border-0 border-b border-[rgba(21,59,39,0.22)] bg-transparent py-[16px] text-left font-display text-[36px] font-extrabold uppercase leading-none text-ink transition-opacity duration-200 hover:opacity-65"
+              >
+                Sign in / Register
+              </button>
+            ) : (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={onClose}
+                className="border-b border-[rgba(21,59,39,0.22)] py-[16px] font-display text-[36px] font-extrabold uppercase leading-none text-ink transition-opacity duration-200 hover:opacity-65"
+              >
+                {link.label}
+              </Link>
+            ),
+          )}
         </nav>
       </aside>
     </>

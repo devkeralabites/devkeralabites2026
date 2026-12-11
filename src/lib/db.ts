@@ -1,5 +1,10 @@
-import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
-import { catalog, type Product, type ProductCategory, type SpiceLevel } from "@/data/products";
+import mysql, {
+  type Pool,
+  type ResultSetHeader,
+  type RowDataPacket,
+} from "mysql2/promise";
+import type { Product, ProductCategory, SpiceLevel } from "@/data/products";
+import { type UserRole } from "@/lib/auth";
 
 declare global {
   var __keralaBitesPool: Pool | undefined;
@@ -69,7 +74,7 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           compare_at_inr INT UNSIGNED DEFAULT NULL,
           badge VARCHAR(40) DEFAULT NULL,
           accent VARCHAR(20) NOT NULL DEFAULT '#b4cd72',
-          image VARCHAR(120) NOT NULL,
+          image VARCHAR(500) NOT NULL,
           stock INT UNSIGNED NOT NULL DEFAULT 100,
           is_featured TINYINT(1) NOT NULL DEFAULT 0,
           ingredients TEXT NOT NULL,
@@ -120,7 +125,7 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           product_slug VARCHAR(120) NOT NULL,
           product_name VARCHAR(160) NOT NULL,
           product_subtitle VARCHAR(200) NOT NULL,
-          product_image VARCHAR(120) NOT NULL,
+          product_image VARCHAR(500) NOT NULL,
           unit_price_inr INT UNSIGNED NOT NULL,
           quantity INT UNSIGNED NOT NULL,
           line_total_inr INT UNSIGNED NOT NULL,
@@ -155,37 +160,122 @@ export async function ensureSchemaAndSeed(): Promise<void> {
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
 
-      const [rows] = await pool.query<RowDataPacket[]>(
-        "SELECT COUNT(*) AS count FROM products",
-      );
-      const count = Number(rows[0]?.count ?? 0);
-      if (count === 0) {
-        for (const item of catalog) {
-          await pool.query(
-            `INSERT IGNORE INTO products
-              (id, slug, name, subtitle, description, category, spice_level, weight_label, price_inr, compare_at_inr, badge, accent, image, stock, is_featured, ingredients)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [
-              item.id,
-              item.slug,
-              item.name,
-              item.subtitle,
-              item.description,
-              item.category,
-              item.spiceLevel,
-              item.weightLabel,
-              item.price,
-              item.compareAtPrice ?? null,
-              item.badge ?? null,
-              item.accent,
-              item.image,
-              item.stock,
-              item.isFeatured ? 1 : 0,
-              item.ingredients,
-            ],
-          );
-        }
-      }
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS users (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          name VARCHAR(140) NOT NULL,
+          email VARCHAR(160) NOT NULL,
+          phone VARCHAR(24) DEFAULT NULL,
+          password_hash VARCHAR(255) NOT NULL,
+          role ENUM('customer', 'admin') NOT NULL DEFAULT 'customer',
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_users_email_role (email, role)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS user_addresses (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          user_id BIGINT UNSIGNED NOT NULL,
+          label VARCHAR(60) NOT NULL DEFAULT 'Home',
+          full_name VARCHAR(140) NOT NULL,
+          phone VARCHAR(24) NOT NULL,
+          street_address VARCHAR(255) NOT NULL,
+          city VARCHAR(100) NOT NULL,
+          state VARCHAR(100) NOT NULL DEFAULT 'Kerala',
+          pincode VARCHAR(12) NOT NULL,
+          is_default TINYINT(1) NOT NULL DEFAULT 0,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          KEY idx_addresses_user (user_id),
+          CONSTRAINT fk_addresses_user
+            FOREIGN KEY (user_id) REFERENCES users(id)
+            ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS password_reset_otps (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          email VARCHAR(160) NOT NULL,
+          role ENUM('customer', 'admin') NOT NULL DEFAULT 'customer',
+          otp_hash VARCHAR(128) NOT NULL,
+          expires_at DATETIME NOT NULL,
+          used TINYINT(1) NOT NULL DEFAULT 0,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          KEY idx_otps_lookup (email, role, used, expires_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS site_content (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          section VARCHAR(64) NOT NULL,
+          content_key VARCHAR(80) NOT NULL,
+          title VARCHAR(200) DEFAULT NULL,
+          subtitle VARCHAR(255) DEFAULT NULL,
+          body TEXT DEFAULT NULL,
+          image VARCHAR(500) DEFAULT NULL,
+          cta_label VARCHAR(100) DEFAULT NULL,
+          cta_href VARCHAR(255) DEFAULT NULL,
+          sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_site_content_key (content_key),
+          KEY idx_site_content_section (section, sort_order)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS categories (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          slug VARCHAR(80) NOT NULL,
+          name VARCHAR(120) NOT NULL,
+          description VARCHAR(255) DEFAULT NULL,
+          sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_categories_slug (slug)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS pages (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          slug VARCHAR(140) NOT NULL,
+          title VARCHAR(200) NOT NULL,
+          page_type ENUM('blog', 'page') NOT NULL DEFAULT 'blog',
+          excerpt VARCHAR(320) DEFAULT NULL,
+          content LONGTEXT NOT NULL,
+          cover_image VARCHAR(500) DEFAULT NULL,
+          author VARCHAR(120) DEFAULT NULL,
+          status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
+          published_at DATETIME DEFAULT NULL,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_pages_slug (slug),
+          KEY idx_pages_type_status (page_type, status)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS site_settings (
+          setting_key VARCHAR(80) NOT NULL,
+          setting_value TEXT NOT NULL,
+          setting_group VARCHAR(40) NOT NULL DEFAULT 'general',
+          label VARCHAR(120) NOT NULL,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (setting_key),
+          KEY idx_site_settings_group (setting_group)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
     })().catch((err) => {
       globalThis.__keralaBitesSchemaReady = undefined;
       throw err;
@@ -235,39 +325,91 @@ function mapProductRow(row: ProductRow): Product {
   };
 }
 
-/** Fetches products from MySQL when configured, falling back to static catalog. */
+/** Fetches products strictly from MySQL. */
 export async function getCatalogProducts(): Promise<Product[]> {
-  if (!isDatabaseConfigured()) return catalog;
-  try {
-    await ensureSchemaAndSeed();
-    const pool = getPool();
-    const [rows] = await pool.query<ProductRow[]>(
-      "SELECT * FROM products ORDER BY id ASC",
-    );
-    return rows.length > 0 ? rows.map(mapProductRow) : catalog;
-  } catch {
-    return catalog;
-  }
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<ProductRow[]>(
+    "SELECT * FROM products ORDER BY id ASC",
+  );
+  return rows.map(mapProductRow);
 }
 
 export async function getProductBySlugFromDb(
   slug: string,
 ): Promise<Product | undefined> {
-  if (!isDatabaseConfigured()) {
-    return catalog.find((item) => item.slug === slug);
+  if (!isDatabaseConfigured()) return undefined;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<ProductRow[]>(
+    "SELECT * FROM products WHERE slug = ? LIMIT 1",
+    [slug],
+  );
+  return rows[0] ? mapProductRow(rows[0]) : undefined;
+}
+
+export type SiteContentItem = {
+  id: number;
+  section: string;
+  contentKey: string;
+  title: string | null;
+  subtitle: string | null;
+  body: string | null;
+  image: string | null;
+  ctaLabel: string | null;
+  ctaHref: string | null;
+  sortOrder: number;
+};
+
+export type SiteContentBundle = {
+  byKey: Record<string, SiteContentItem>;
+  bySection: Record<string, SiteContentItem[]>;
+};
+
+type SiteContentRow = RowDataPacket & {
+  id: number;
+  section: string;
+  content_key: string;
+  title: string | null;
+  subtitle: string | null;
+  body: string | null;
+  image: string | null;
+  cta_label: string | null;
+  cta_href: string | null;
+  sort_order: number;
+};
+
+/** Fetches all active storefront content strictly from MySQL. */
+export async function getSiteContentFromDb(): Promise<SiteContentBundle> {
+  const empty: SiteContentBundle = { byKey: {}, bySection: {} };
+  if (!isDatabaseConfigured()) return empty;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<SiteContentRow[]>(
+    "SELECT id, section, content_key, title, subtitle, body, image, cta_label, cta_href, sort_order FROM site_content WHERE is_active = 1 ORDER BY section ASC, sort_order ASC, id ASC",
+  );
+
+  const byKey: Record<string, SiteContentItem> = {};
+  const bySection: Record<string, SiteContentItem[]> = {};
+  for (const row of rows) {
+    const item: SiteContentItem = {
+      id: Number(row.id),
+      section: row.section,
+      contentKey: row.content_key,
+      title: row.title,
+      subtitle: row.subtitle,
+      body: row.body,
+      image: row.image,
+      ctaLabel: row.cta_label,
+      ctaHref: row.cta_href,
+      sortOrder: Number(row.sort_order),
+    };
+    byKey[item.contentKey] = item;
+    if (!bySection[item.section]) bySection[item.section] = [];
+    bySection[item.section].push(item);
   }
-  try {
-    await ensureSchemaAndSeed();
-    const pool = getPool();
-    const [rows] = await pool.query<ProductRow[]>(
-      "SELECT * FROM products WHERE slug = ? LIMIT 1",
-      [slug],
-    );
-    if (rows[0]) return mapProductRow(rows[0]);
-    return catalog.find((item) => item.slug === slug);
-  } catch {
-    return catalog.find((item) => item.slug === slug);
-  }
+  return { byKey, bySection };
 }
 
 export type OrderItemInput = {
@@ -526,26 +668,25 @@ export async function markOrderPaidInDb(params: {
   }
 }
 
-export async function getOrderByNumberFromDb(
-  orderNumber: string,
-): Promise<OrderWithItems | null> {
-  if (!isDatabaseConfigured()) return null;
-  await ensureSchemaAndSeed();
-  const pool = getPool();
-
-  const [orders] = await pool.query<OrderRow[]>(
-    "SELECT * FROM orders WHERE order_number = ? LIMIT 1",
-    [orderNumber],
-  );
-  const order = orders[0];
-  if (!order) return null;
-
-  const [items] = await pool.query<OrderItemRow[]>(
-    "SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC",
-    [order.id],
+async function hydrateOrders(
+  pool: Pool,
+  orderRows: OrderRow[],
+): Promise<OrderWithItems[]> {
+  if (orderRows.length === 0) return [];
+  const orderIds = orderRows.map((o) => o.id);
+  const [itemRows] = await pool.query<OrderItemRow[]>(
+    `SELECT * FROM order_items WHERE order_id IN (${orderIds.map(() => "?").join(",")}) ORDER BY id ASC`,
+    orderIds,
   );
 
-  return {
+  const itemsByOrder = new Map<number, OrderItemRow[]>();
+  for (const item of itemRows) {
+    const bucket = itemsByOrder.get(item.order_id);
+    if (bucket) bucket.push(item);
+    else itemsByOrder.set(item.order_id, [item]);
+  }
+
+  return orderRows.map((order) => ({
     orderNumber: order.order_number,
     customerName: order.customer_name,
     customerEmail: order.customer_email,
@@ -566,7 +707,7 @@ export async function getOrderByNumberFromDb(
     razorpayOrderId: order.razorpay_order_id,
     razorpayPaymentId: order.razorpay_payment_id,
     createdAt: new Date(order.created_at).toISOString(),
-    items: items.map((item) => ({
+    items: (itemsByOrder.get(order.id) ?? []).map((item) => ({
       productId: item.product_id,
       productSlug: item.product_slug,
       productName: item.product_name,
@@ -576,7 +717,415 @@ export async function getOrderByNumberFromDb(
       quantity: item.quantity,
       lineTotalInr: item.line_total_inr,
     })),
+  }));
+}
+
+export async function getOrderByNumberFromDb(
+  orderNumber: string,
+): Promise<OrderWithItems | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const [orders] = await pool.query<OrderRow[]>(
+    "SELECT * FROM orders WHERE order_number = ? LIMIT 1",
+    [orderNumber],
+  );
+  const hydrated = await hydrateOrders(pool, orders);
+  return hydrated[0] ?? null;
+}
+
+export async function getOrdersByEmailFromDb(
+  email: string,
+): Promise<OrderWithItems[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const [orders] = await pool.query<OrderRow[]>(
+    "SELECT * FROM orders WHERE LOWER(customer_email) = ? ORDER BY created_at DESC LIMIT 50",
+    [email.trim().toLowerCase()],
+  );
+  return hydrateOrders(pool, orders);
+}
+
+export const ORDER_STATUSES = [
+  "placed",
+  "confirmed",
+  "packed",
+  "shipped",
+  "delivered",
+  "cancelled",
+] as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export async function getAllOrdersFromDb(
+  status?: string,
+): Promise<OrderWithItems[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  if (status && ORDER_STATUSES.includes(status as OrderStatus)) {
+    const [orders] = await pool.query<OrderRow[]>(
+      "SELECT * FROM orders WHERE order_status = ? ORDER BY created_at DESC LIMIT 100",
+      [status],
+    );
+    return hydrateOrders(pool, orders);
+  }
+
+  const [orders] = await pool.query<OrderRow[]>(
+    "SELECT * FROM orders ORDER BY created_at DESC LIMIT 100",
+  );
+  return hydrateOrders(pool, orders);
+}
+
+export async function updateOrderStatusInDb(
+  orderNumber: string,
+  status: OrderStatus,
+): Promise<OrderWithItems | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  await pool.query(
+    "UPDATE orders SET order_status = ? WHERE order_number = ?",
+    [status, orderNumber],
+  );
+  return getOrderByNumberFromDb(orderNumber);
+}
+
+// ── Users, OTPs & Saved Addresses ─────────────────────────────────────────
+
+export type UserRecord = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: UserRole;
+  createdAt: string;
+};
+
+interface UserRow extends RowDataPacket {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  password_hash: string;
+  role: UserRole;
+  created_at: Date;
+}
+
+export async function findUserByEmail(
+  email: string,
+  role: UserRole,
+): Promise<(UserRecord & { passwordHash: string }) | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const [rows] = await pool.query<UserRow[]>(
+    "SELECT * FROM users WHERE LOWER(email) = ? AND role = ? LIMIT 1",
+    [email.trim().toLowerCase(), role],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    role: row.role,
+    passwordHash: row.password_hash,
+    createdAt: new Date(row.created_at).toISOString(),
   };
+}
+
+export async function findUserById(
+  id: number,
+  role: UserRole,
+): Promise<UserRecord | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const [rows] = await pool.query<UserRow[]>(
+    "SELECT * FROM users WHERE id = ? AND role = ? LIMIT 1",
+    [id, role],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    role: row.role,
+    createdAt: new Date(row.created_at).toISOString(),
+  };
+}
+
+export async function createUserInDb(input: {
+  name: string;
+  email: string;
+  phone?: string | null;
+  passwordHash: string;
+  role?: UserRole;
+}): Promise<UserRecord> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const role: UserRole = input.role ?? "customer";
+  const normalizedEmail = input.email.trim().toLowerCase();
+
+  const [res] = await pool.query<ResultSetHeader>(
+    `INSERT INTO users (name, email, phone, password_hash, role)
+     VALUES (?, ?, ?, ?, ?)`,
+    [
+      input.name.trim(),
+      normalizedEmail,
+      input.phone?.trim() || null,
+      input.passwordHash,
+      role,
+    ],
+  );
+
+  return {
+    id: Number(res.insertId),
+    name: input.name.trim(),
+    email: normalizedEmail,
+    phone: input.phone?.trim() || null,
+    role,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+export async function updateUserPasswordInDb(
+  email: string,
+  role: UserRole,
+  passwordHash: string,
+): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const [res] = await pool.query<ResultSetHeader>(
+    "UPDATE users SET password_hash = ? WHERE LOWER(email) = ? AND role = ?",
+    [passwordHash, email.trim().toLowerCase(), role],
+  );
+  return res.affectedRows > 0;
+}
+
+export async function savePasswordResetOtpInDb(input: {
+  email: string;
+  role: UserRole;
+  otpHash: string;
+  expiresInMinutes?: number;
+}): Promise<void> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const email = input.email.trim().toLowerCase();
+  const mins = input.expiresInMinutes ?? 10;
+
+  // Invalidate previous unused OTPs for this email & role
+  await pool.query(
+    "UPDATE password_reset_otps SET used = 1 WHERE LOWER(email) = ? AND role = ? AND used = 0",
+    [email, input.role],
+  );
+
+  await pool.query(
+    `INSERT INTO password_reset_otps (email, role, otp_hash, expires_at)
+     VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE))`,
+    [email, input.role, input.otpHash, mins],
+  );
+}
+
+export async function verifyAndConsumeOtpInDb(input: {
+  email: string;
+  role: UserRole;
+  otpHash: string;
+}): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const email = input.email.trim().toLowerCase();
+
+  const [rows] = await pool.query<RowDataPacket[]>(
+    `SELECT id FROM password_reset_otps
+     WHERE LOWER(email) = ? AND role = ? AND otp_hash = ? AND used = 0 AND expires_at >= NOW()
+     ORDER BY id DESC LIMIT 1`,
+    [email, input.role, input.otpHash],
+  );
+
+  const match = rows[0];
+  if (!match) return false;
+
+  await pool.query("UPDATE password_reset_otps SET used = 1 WHERE id = ?", [
+    match.id,
+  ]);
+  return true;
+}
+
+export type UserAddress = {
+  id: number;
+  userId: number;
+  label: string;
+  fullName: string;
+  phone: string;
+  streetAddress: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault: boolean;
+};
+
+interface AddressRow extends RowDataPacket {
+  id: number;
+  user_id: number;
+  label: string;
+  full_name: string;
+  phone: string;
+  street_address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  is_default: number;
+}
+
+function mapAddressRow(row: AddressRow): UserAddress {
+  return {
+    id: Number(row.id),
+    userId: Number(row.user_id),
+    label: row.label,
+    fullName: row.full_name,
+    phone: row.phone,
+    streetAddress: row.street_address,
+    city: row.city,
+    state: row.state,
+    pincode: row.pincode,
+    isDefault: Boolean(row.is_default),
+  };
+}
+
+export async function getUserAddressesFromDb(
+  userId: number,
+): Promise<UserAddress[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const [rows] = await pool.query<AddressRow[]>(
+    "SELECT * FROM user_addresses WHERE user_id = ? ORDER BY is_default DESC, id DESC",
+    [userId],
+  );
+  return rows.map(mapAddressRow);
+}
+
+export async function createUserAddressInDb(input: {
+  userId: number;
+  label: string;
+  fullName: string;
+  phone: string;
+  streetAddress: string;
+  city: string;
+  state: string;
+  pincode: string;
+  isDefault?: boolean;
+}): Promise<UserAddress> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const existing = await getUserAddressesFromDb(input.userId);
+  const makeDefault = Boolean(input.isDefault) || existing.length === 0;
+
+  if (makeDefault) {
+    await pool.query(
+      "UPDATE user_addresses SET is_default = 0 WHERE user_id = ?",
+      [input.userId],
+    );
+  }
+
+  const [res] = await pool.query<ResultSetHeader>(
+    `INSERT INTO user_addresses
+      (user_id, label, full_name, phone, street_address, city, state, pincode, is_default)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.userId,
+      input.label.trim() || "Home",
+      input.fullName.trim(),
+      input.phone.trim(),
+      input.streetAddress.trim(),
+      input.city.trim(),
+      input.state.trim() || "Kerala",
+      input.pincode.trim(),
+      makeDefault ? 1 : 0,
+    ],
+  );
+
+  return {
+    id: Number(res.insertId),
+    userId: input.userId,
+    label: input.label.trim() || "Home",
+    fullName: input.fullName.trim(),
+    phone: input.phone.trim(),
+    streetAddress: input.streetAddress.trim(),
+    city: input.city.trim(),
+    state: input.state.trim() || "Kerala",
+    pincode: input.pincode.trim(),
+    isDefault: makeDefault,
+  };
+}
+
+export async function setDefaultUserAddressInDb(
+  userId: number,
+  addressId: number,
+): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  await pool.query(
+    "UPDATE user_addresses SET is_default = 0 WHERE user_id = ?",
+    [userId],
+  );
+  await pool.query(
+    "UPDATE user_addresses SET is_default = 1 WHERE id = ? AND user_id = ?",
+    [addressId, userId],
+  );
+}
+
+export async function deleteUserAddressInDb(
+  userId: number,
+  addressId: number,
+): Promise<void> {
+  if (!isDatabaseConfigured()) return;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  await pool.query(
+    "DELETE FROM user_addresses WHERE id = ? AND user_id = ?",
+    [addressId, userId],
+  );
+}
+
+export async function updateProductImageInDb(
+  productId: number,
+  imageUrl: string,
+): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  // Ensure existing local tables can hold full Cloudinary URLs
+  await pool.query(
+    "ALTER TABLE products MODIFY COLUMN image VARCHAR(500) NOT NULL",
+  ).catch(() => {});
+
+  const [res] = await pool.query<ResultSetHeader>(
+    "UPDATE products SET image = ? WHERE id = ?",
+    [imageUrl.trim(), productId],
+  );
+  return res.affectedRows > 0;
 }
 
 export async function saveNewsletterEmail(email: string): Promise<void> {
@@ -603,5 +1152,335 @@ export async function saveContactMessage(input: {
     "INSERT INTO contact_messages (name, email, phone, subject, message) VALUES (?, ?, ?, ?, ?)",
     [input.name, input.email, input.phone || null, input.subject, input.message],
   );
+}
+
+// ── Admin CMS & Store Management Helpers ──────────────────────────────────
+
+export type AdminProductInput = {
+  slug: string;
+  name: string;
+  subtitle: string;
+  description: string;
+  category: ProductCategory;
+  spiceLevel: SpiceLevel;
+  weightLabel: string;
+  price: number;
+  compareAtPrice?: number | null;
+  badge?: string | null;
+  accent: string;
+  image: string;
+  stock: number;
+  isFeatured: boolean;
+  ingredients: string;
+};
+
+export async function createProductInDb(
+  input: AdminProductInput,
+): Promise<Product> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [res] = await pool.query<ResultSetHeader>(
+    `INSERT INTO products
+      (slug, name, subtitle, description, category, spice_level, weight_label, price_inr, compare_at_inr, badge, accent, image, stock, is_featured, ingredients)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.slug.trim().toLowerCase(),
+      input.name.trim(),
+      input.subtitle.trim(),
+      input.description.trim(),
+      input.category,
+      input.spiceLevel,
+      input.weightLabel.trim(),
+      Math.max(0, Math.round(input.price)),
+      input.compareAtPrice ? Math.max(0, Math.round(input.compareAtPrice)) : null,
+      input.badge?.trim() || null,
+      input.accent.trim() || "#b4cd72",
+      input.image.trim(),
+      Math.max(0, Math.round(input.stock)),
+      input.isFeatured ? 1 : 0,
+      input.ingredients.trim(),
+    ],
+  );
+  const [rows] = await pool.query<ProductRow[]>(
+    "SELECT * FROM products WHERE id = ? LIMIT 1",
+    [res.insertId],
+  );
+  return mapProductRow(rows[0]);
+}
+
+export async function updateProductInDb(
+  id: number,
+  input: AdminProductInput,
+): Promise<Product | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  await pool.query(
+    `UPDATE products
+     SET slug = ?, name = ?, subtitle = ?, description = ?, category = ?, spice_level = ?,
+         weight_label = ?, price_inr = ?, compare_at_inr = ?, badge = ?, accent = ?,
+         image = ?, stock = ?, is_featured = ?, ingredients = ?
+     WHERE id = ?`,
+    [
+      input.slug.trim().toLowerCase(),
+      input.name.trim(),
+      input.subtitle.trim(),
+      input.description.trim(),
+      input.category,
+      input.spiceLevel,
+      input.weightLabel.trim(),
+      Math.max(0, Math.round(input.price)),
+      input.compareAtPrice ? Math.max(0, Math.round(input.compareAtPrice)) : null,
+      input.badge?.trim() || null,
+      input.accent.trim() || "#b4cd72",
+      input.image.trim(),
+      Math.max(0, Math.round(input.stock)),
+      input.isFeatured ? 1 : 0,
+      input.ingredients.trim(),
+      id,
+    ],
+  );
+  const [rows] = await pool.query<ProductRow[]>(
+    "SELECT * FROM products WHERE id = ? LIMIT 1",
+    [id],
+  );
+  return rows[0] ? mapProductRow(rows[0]) : null;
+}
+
+export async function deleteProductInDb(id: number): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [res] = await pool.query<ResultSetHeader>(
+    "DELETE FROM products WHERE id = ?",
+    [id],
+  );
+  return res.affectedRows > 0;
+}
+
+export type AdminSiteContentRecord = SiteContentItem & {
+  isActive: boolean;
+};
+
+type AdminSiteContentRow = SiteContentRow & {
+  is_active: number;
+};
+
+export async function getAllSiteContentAdminFromDb(): Promise<
+  AdminSiteContentRecord[]
+> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<AdminSiteContentRow[]>(
+    "SELECT id, section, content_key, title, subtitle, body, image, cta_label, cta_href, sort_order, is_active FROM site_content ORDER BY section ASC, sort_order ASC, id ASC",
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    section: row.section,
+    contentKey: row.content_key,
+    title: row.title,
+    subtitle: row.subtitle,
+    body: row.body,
+    image: row.image,
+    ctaLabel: row.cta_label,
+    ctaHref: row.cta_href,
+    sortOrder: Number(row.sort_order),
+    isActive: Boolean(row.is_active),
+  }));
+}
+
+export async function upsertSiteContentInDb(input: {
+  id?: number;
+  section: string;
+  contentKey: string;
+  title?: string | null;
+  subtitle?: string | null;
+  body?: string | null;
+  image?: string | null;
+  ctaLabel?: string | null;
+  ctaHref?: string | null;
+  sortOrder?: number;
+  isActive?: boolean;
+}): Promise<AdminSiteContentRecord> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const section = input.section.trim().toLowerCase();
+  const contentKey = input.contentKey.trim().toLowerCase();
+  const sortOrder = Math.max(0, Math.round(input.sortOrder ?? 0));
+  const isActive = input.isActive ?? true;
+
+  if (input.id) {
+    await pool.query(
+      `UPDATE site_content
+       SET section = ?, content_key = ?, title = ?, subtitle = ?, body = ?,
+           image = ?, cta_label = ?, cta_href = ?, sort_order = ?, is_active = ?
+       WHERE id = ?`,
+      [
+        section,
+        contentKey,
+        input.title?.trim() || null,
+        input.subtitle?.trim() || null,
+        input.body?.trim() || null,
+        input.image?.trim() || null,
+        input.ctaLabel?.trim() || null,
+        input.ctaHref?.trim() || null,
+        sortOrder,
+        isActive ? 1 : 0,
+        input.id,
+      ],
+    );
+    return {
+      id: input.id,
+      section,
+      contentKey,
+      title: input.title?.trim() || null,
+      subtitle: input.subtitle?.trim() || null,
+      body: input.body?.trim() || null,
+      image: input.image?.trim() || null,
+      ctaLabel: input.ctaLabel?.trim() || null,
+      ctaHref: input.ctaHref?.trim() || null,
+      sortOrder,
+      isActive,
+    };
+  }
+
+  const [res] = await pool.query<ResultSetHeader>(
+    `INSERT INTO site_content
+      (section, content_key, title, subtitle, body, image, cta_label, cta_href, sort_order, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE
+       section = VALUES(section),
+       title = VALUES(title),
+       subtitle = VALUES(subtitle),
+       body = VALUES(body),
+       image = VALUES(image),
+       cta_label = VALUES(cta_label),
+       cta_href = VALUES(cta_href),
+       sort_order = VALUES(sort_order),
+       is_active = VALUES(is_active)`,
+    [
+      section,
+      contentKey,
+      input.title?.trim() || null,
+      input.subtitle?.trim() || null,
+      input.body?.trim() || null,
+      input.image?.trim() || null,
+      input.ctaLabel?.trim() || null,
+      input.ctaHref?.trim() || null,
+      sortOrder,
+      isActive ? 1 : 0,
+    ],
+  );
+
+  const [rows] = await pool.query<AdminSiteContentRow[]>(
+    "SELECT id, section, content_key, title, subtitle, body, image, cta_label, cta_href, sort_order, is_active FROM site_content WHERE content_key = ? LIMIT 1",
+    [contentKey],
+  );
+  const saved = rows[0];
+  return {
+    id: Number(saved?.id ?? res.insertId),
+    section: saved?.section ?? section,
+    contentKey: saved?.content_key ?? contentKey,
+    title: saved?.title ?? null,
+    subtitle: saved?.subtitle ?? null,
+    body: saved?.body ?? null,
+    image: saved?.image ?? null,
+    ctaLabel: saved?.cta_label ?? null,
+    ctaHref: saved?.cta_href ?? null,
+    sortOrder: Number(saved?.sort_order ?? sortOrder),
+    isActive: Boolean(saved?.is_active ?? isActive),
+  };
+}
+
+export async function updateSiteContentImageInDb(
+  contentKey: string,
+  imageUrl: string,
+): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [res] = await pool.query<ResultSetHeader>(
+    "UPDATE site_content SET image = ? WHERE content_key = ?",
+    [imageUrl.trim(), contentKey.trim().toLowerCase()],
+  );
+  return res.affectedRows > 0;
+}
+
+export async function deleteSiteContentInDb(id: number): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [res] = await pool.query<ResultSetHeader>(
+    "DELETE FROM site_content WHERE id = ?",
+    [id],
+  );
+  return res.affectedRows > 0;
+}
+
+export type ContactMessageRecord = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  subject: string;
+  message: string;
+  createdAt: string;
+};
+
+type ContactMessageRow = RowDataPacket & {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  subject: string;
+  message: string;
+  created_at: Date;
+};
+
+export async function getContactMessagesFromDb(): Promise<ContactMessageRecord[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<ContactMessageRow[]>(
+    "SELECT id, name, email, phone, subject, message, created_at FROM contact_messages ORDER BY created_at DESC LIMIT 200",
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: row.name,
+    email: row.email,
+    phone: row.phone,
+    subject: row.subject,
+    message: row.message,
+    createdAt: new Date(row.created_at).toISOString(),
+  }));
+}
+
+export type NewsletterSubscriberRecord = {
+  id: number;
+  email: string;
+  createdAt: string;
+};
+
+type NewsletterRow = RowDataPacket & {
+  id: number;
+  email: string;
+  created_at: Date;
+};
+
+export async function getNewsletterSubscribersFromDb(): Promise<
+  NewsletterSubscriberRecord[]
+> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<NewsletterRow[]>(
+    "SELECT id, email, created_at FROM newsletter_subscribers ORDER BY created_at DESC LIMIT 500",
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    email: row.email,
+    createdAt: new Date(row.created_at).toISOString(),
+  }));
 }
 

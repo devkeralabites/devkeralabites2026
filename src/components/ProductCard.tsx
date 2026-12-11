@@ -70,11 +70,7 @@ export function ProductCard({
         aria-label={`Add ${product.name}, ${product.subtitle}, to bag`}
       >
         <span>Add to bag</span>
-        <Icon
-          name="plus"
-          size={19}
-          className="group-hover/btn:brightness-0 group-hover/btn:invert"
-        />
+        <Icon name="cart" size={18} />
       </button>
     </article>
   );

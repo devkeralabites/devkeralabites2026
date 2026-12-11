@@ -1,9 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import type { SiteContentItem } from "@/lib/db";
 import { Icon } from "./Icon";
 
-export function NewsletterSection() {
+export function NewsletterSection({
+  content,
+}: {
+  content?: SiteContentItem;
+}) {
   const [email, setEmail] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -40,16 +45,19 @@ export function NewsletterSection() {
   return (
     <section className="grid grid-cols-1 items-end gap-[35px] bg-yellow px-5 py-[75px] md:grid-cols-2 md:gap-[8%] md:px-[5%]">
       <div>
-        <p className="mb-[18px] text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
-          Join the snack pack
-        </p>
-        <h2 className="font-display text-[clamp(52px,6vw,84px)] font-black uppercase leading-[0.91] tracking-[-0.045em] text-ink">
-          Get the good stuff.
-        </h2>
-        <p className="mt-[18px] text-sm text-ink">
-          Fresh drops, hot deals, and crunchy news. No spam—unless it’s a new
-          flavor.
-        </p>
+        {content?.subtitle && (
+          <p className="mb-[18px] text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
+            {content.subtitle}
+          </p>
+        )}
+        {content?.title && (
+          <h2 className="font-display text-[clamp(52px,6vw,84px)] font-black uppercase leading-[0.91] tracking-[-0.045em] text-ink">
+            {content.title}
+          </h2>
+        )}
+        {content?.body && (
+          <p className="mt-[18px] text-sm text-ink">{content.body}</p>
+        )}
       </div>
 
       {statusMessage ? (

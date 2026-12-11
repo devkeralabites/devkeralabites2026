@@ -9,12 +9,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { catalog, type Product } from "@/data/products";
+import type { Product } from "@/data/products";
 import type { OrderWithItems } from "@/lib/db";
 import { calculateOrderTotals, type OrderTotals } from "@/lib/pricing";
 
 const STORAGE_KEY = "keralabites_cart_v1";
-const PROMO_STORAGE_KEY = "keralabites_promo_v1";
 const LAST_ORDER_KEY = "keralabites_last_order_v1";
 const STORE_EVENT = "keralabites-cart-change";
 
@@ -62,19 +61,6 @@ function getServerCartSnapshot(): Record<number, number> {
   return EMPTY_CART;
 }
 
-function getPromoSnapshot(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(PROMO_STORAGE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function getServerPromoSnapshot(): string {
-  return "";
-}
-
 function writeCartStorage(nextCart: Record<number, number>) {
   if (typeof window === "undefined") return;
   try {
@@ -88,25 +74,11 @@ function writeCartStorage(nextCart: Record<number, number>) {
   }
 }
 
-function writePromoStorage(code: string) {
-  if (typeof window === "undefined") return;
-  try {
-    if (code) {
-      window.localStorage.setItem(PROMO_STORAGE_KEY, code);
-    } else {
-      window.localStorage.removeItem(PROMO_STORAGE_KEY);
-    }
-    window.dispatchEvent(new Event(STORE_EVENT));
-  } catch {
-    // Ignore storage errors
-  }
-}
-
 type CartContextValue = {
+  products: Product[];
   cart: Record<number, number>;
   cartItems: Product[];
   cartCount: number;
-  promoCode: string;
   totals: OrderTotals;
   cartOpen: boolean;
   menuOpen: boolean;
@@ -116,32 +88,31 @@ type CartContextValue = {
   updateQuantity: (productId: number, delta: number) => void;
   removeFromCart: (productId: number) => void;
   clearCart: () => void;
-  applyPromoCode: (code: string) => void;
-  clearPromoCode: () => void;
   saveLastOrder: (order: OrderWithItems) => void;
   getLastOrder: () => OrderWithItems | null;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
 
-export function CartProvider({ children }: { children: ReactNode }) {
+export function CartProvider({
+  children,
+  products,
+}: {
+  children: ReactNode;
+  products: Product[];
+}) {
   const cart = useSyncExternalStore(
     subscribeStore,
     getCartSnapshot,
     getServerCartSnapshot,
-  );
-  const promoCode = useSyncExternalStore(
-    subscribeStore,
-    getPromoSnapshot,
-    getServerPromoSnapshot,
   );
 
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const cartItems = useMemo(
-    () => catalog.filter((product) => Boolean(cart[product.id])),
-    [cart],
+    () => products.filter((product) => Boolean(cart[product.id])),
+    [products, cart],
   );
 
   const cartCount = useMemo(
@@ -154,8 +125,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
       unitPriceInr: product.price,
       quantity: cart[product.id] ?? 0,
     }));
-    return calculateOrderTotals(lines, promoCode);
-  }, [cart, cartItems, promoCode]);
+    return calculateOrderTotals(lines);
+  }, [cart, cartItems]);
 
   const addToCart = useCallback(
     (product: Product, quantity = 1, openDrawer = true) => {
@@ -190,15 +161,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(() => {
     writeCartStorage({});
-    writePromoStorage("");
-  }, []);
-
-  const applyPromoCode = useCallback((code: string) => {
-    writePromoStorage(code.trim().toUpperCase());
-  }, []);
-
-  const clearPromoCode = useCallback(() => {
-    writePromoStorage("");
   }, []);
 
   const saveLastOrder = useCallback((order: OrderWithItems) => {
@@ -219,10 +181,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value: CartContextValue = {
+    products,
     cart,
     cartItems,
     cartCount,
-    promoCode,
     totals,
     cartOpen,
     menuOpen,
@@ -232,8 +194,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     updateQuantity,
     removeFromCart,
     clearCart,
-    applyPromoCode,
-    clearPromoCode,
     saveLastOrder,
     getLastOrder,
   };

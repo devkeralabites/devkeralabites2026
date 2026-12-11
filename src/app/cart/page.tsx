@@ -1,45 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { ProductCard } from "@/components/ProductCard";
 import { SnackImage } from "@/components/SnackImage";
 import { useCart } from "@/context/CartContext";
-import { formatRupees, signatureProducts } from "@/data/products";
+import { formatRupees } from "@/data/products";
 import { FREE_SHIPPING_THRESHOLD_INR } from "@/lib/pricing";
 
 export default function CartPage() {
   const {
+    products,
     cart,
     cartItems,
     cartCount,
-    promoCode,
     totals,
     addToCart,
     updateQuantity,
     removeFromCart,
-    applyPromoCode,
-    clearPromoCode,
   } = useCart();
 
-  const [promoInput, setPromoInput] = useState(promoCode);
-
-  const handlePromoSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    applyPromoCode(promoInput);
-  };
+  const popularProducts = products.filter((item) => item.isFeatured).slice(0, 3);
 
   const remainingForFreeShipping = Math.max(
     0,
-    FREE_SHIPPING_THRESHOLD_INR - (totals.subtotalInr - totals.discountInr),
+    FREE_SHIPPING_THRESHOLD_INR - totals.subtotalInr,
   );
   const progress = Math.min(
     100,
-    Math.round(
-      ((totals.subtotalInr - totals.discountInr) / FREE_SHIPPING_THRESHOLD_INR) *
-        100,
-    ),
+    Math.round((totals.subtotalInr / FREE_SHIPPING_THRESHOLD_INR) * 100),
   );
 
   return (
@@ -151,68 +140,13 @@ export default function CartPage() {
               Order summary
             </h2>
 
-            <form onSubmit={handlePromoSubmit} className="mt-5">
-              <label
-                htmlFor="cart-promo"
-                className="mb-2 block text-[11px] font-extrabold uppercase tracking-[0.12em] text-muted"
-              >
-                Promo code (try CRUNCH10 or KERALA50)
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="cart-promo"
-                  type="text"
-                  value={promoInput}
-                  onChange={(event) => setPromoInput(event.target.value)}
-                  placeholder="Enter code"
-                  className="min-h-11 flex-1 border border-ink bg-cream px-3 text-xs font-bold uppercase text-ink outline-none"
-                />
-                {totals.appliedPromo ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      clearPromoCode();
-                      setPromoInput("");
-                    }}
-                    className="border border-ink bg-yellow px-4 text-xs font-extrabold uppercase text-ink"
-                  >
-                    Clear
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    className="border border-ink bg-ink px-4 text-xs font-extrabold uppercase text-white"
-                  >
-                    Apply
-                  </button>
-                )}
-              </div>
-              {totals.promoMessage && (
-                <p
-                  className={`mt-2 text-xs font-bold ${
-                    totals.appliedPromo ? "text-green" : "text-[#9a1b1b]"
-                  }`}
-                >
-                  {totals.promoMessage}
-                </p>
-              )}
-            </form>
-
-            <dl className="mt-6 space-y-3 border-t border-[rgba(21,59,39,0.22)] pt-5 text-sm">
+            <dl className="mt-5 space-y-3 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted">Subtotal</dt>
                 <dd className="font-bold text-ink">
                   {formatRupees(totals.subtotalInr)}
                 </dd>
               </div>
-              {totals.discountInr > 0 && (
-                <div className="flex justify-between text-green">
-                  <dt>Discount ({totals.appliedPromo})</dt>
-                  <dd className="font-bold">
-                    -{formatRupees(totals.discountInr)}
-                  </dd>
-                </div>
-              )}
               <div className="flex justify-between">
                 <dt className="text-muted">Shipping</dt>
                 <dd className="font-bold text-ink">
@@ -269,7 +203,7 @@ export default function CartPage() {
           Popular crunch picks
         </h2>
         <div className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-[18px]">
-          {signatureProducts.slice(0, 3).map((item) => (
+          {popularProducts.map((item) => (
             <ProductCard
               key={item.id}
               product={item}

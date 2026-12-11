@@ -35,32 +35,13 @@ export function ProductDetailClient({
   };
 
   return (
-    <main className="bg-cream">
-      <div className="border-b border-[rgba(21,59,39,0.22)] px-5 py-4 text-xs font-bold uppercase tracking-[0.08em] text-muted md:px-[5%]">
-        <Link href="/" className="hover:text-ink">
-          Home
-        </Link>{" "}
-        /{" "}
-        <Link href="/shop" className="hover:text-ink">
-          Shop
-        </Link>{" "}
-        / <span className="text-ink">{product.name}</span>
-      </div>
-
-      <section className="grid grid-cols-1 border-b border-[rgba(21,59,39,0.22)] md:grid-cols-2">
-        <div
-          className="relative flex min-h-[420px] items-center justify-center overflow-hidden border-b border-[rgba(21,59,39,0.22)] md:min-h-[620px] md:border-b-0 md:border-r"
-          style={{ backgroundColor: product.accent }}
-        >
-          {product.badge && (
-            <span className="absolute left-5 top-5 z-3 rounded-[20px] bg-paper px-3.5 py-2 text-[11px] font-extrabold uppercase tracking-[0.09em] text-ink">
-              {product.badge}
-            </span>
-          )}
+    <main className="bg-cream pb-28 md:pb-0">
+      <section className="grid grid-cols-1 bg-paper md:grid-cols-2">
+        <div className="relative flex items-center justify-center overflow-hidden p-0 md:min-h-[760px] md:px-10 md:py-6">
           <SnackImage
             image={product.image}
             alt={`${product.name} — ${product.subtitle}`}
-            className="h-full max-h-[620px] w-full object-cover object-center"
+            className="h-auto w-full object-contain md:h-[720px] md:w-auto md:max-w-full"
             eager
           />
         </div>
@@ -139,7 +120,7 @@ export function ProductDetailClient({
             <button
               type="button"
               onClick={handleBuyNow}
-              className="inline-flex min-h-14 items-center justify-center gap-3 border-2 border-ink bg-yellow px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
+              className="inline-flex min-h-14 w-full items-center justify-center gap-3 border-2 border-ink bg-yellow px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
             >
               Buy now
               <Icon name="arrow" size={18} />
@@ -161,16 +142,12 @@ export function ProductDetailClient({
               </span>
               <span className="font-bold text-ink">{product.weightLabel}</span>
             </div>
-            <div className="border-b border-[rgba(21,59,39,0.12)] pb-3">
+            <div>
               <span className="block font-bold uppercase tracking-[0.08em] text-muted">
                 Ingredients
               </span>
               <p className="mt-1 text-ink">{product.ingredients}</p>
             </div>
-            <p className="pt-1 text-xs font-bold uppercase tracking-[0.08em] text-green">
-              Freshly packed in Kollam, Kerala · Free shipping over ₹499 ·
-              Razorpay UPI / Cards / COD
-            </p>
           </div>
         </div>
       </section>
@@ -206,6 +183,28 @@ export function ProductDetailClient({
           </div>
         </section>
       )}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[rgba(21,59,39,0.22)] bg-white/95 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-sm md:hidden">
+        <div className="mx-auto flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="truncate font-display text-xl font-black uppercase leading-none text-ink md:text-2xl">
+              {product.name}
+            </p>
+            <p className="mt-1 text-xs font-extrabold text-green">
+              {formatRupees(product.price * quantity)}
+              {quantity > 1 ? ` · Qty ${quantity}` : ` · ${product.weightLabel}`}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleBuyNow}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-3 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[4px_4px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--ink)] md:min-h-14 md:px-8"
+          >
+            Checkout · {formatRupees(product.price * quantity)}
+            <Icon name="arrow" className="brightness-0 invert" />
+          </button>
+        </div>
+      </div>
     </main>
   );
 }

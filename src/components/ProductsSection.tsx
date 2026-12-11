@@ -15,7 +15,7 @@ type ProductsSectionProps = {
   actionHref?: string;
   items: Product[];
   jars?: boolean;
-  surface?: "cream" | "paper";
+  surface?: "cream" | "paper" | "white";
   onAdd: (product: Product) => void;
 };
 
@@ -34,8 +34,10 @@ export function ProductsSection({
 }: ProductsSectionProps) {
   const sectionBg =
     surface === "paper"
-      ? "border-t border-[rgba(21,59,39,0.22)] bg-paper"
-      : "bg-cream";
+      ? "bg-paper"
+      : surface === "white"
+        ? "bg-white"
+        : "bg-cream";
 
   const gridClass = jars
     ? "grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-x-[18px] xl:grid-cols-4"
