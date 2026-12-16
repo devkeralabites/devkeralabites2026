@@ -55,8 +55,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshUser();
-  }, [refreshUser]);
+    let active = true;
+    fetch("/api/auth/me?role=customer", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: { user?: AuthUser | null }) => {
+        if (active) setUser(data.user ?? null);
+      })
+      .catch(() => {
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const logout = useCallback(async () => {
     try {

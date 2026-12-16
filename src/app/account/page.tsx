@@ -72,9 +72,16 @@ export default function AccountPage() {
 
   useEffect(() => {
     if (!user) return;
-    setFullName((prev) => prev || user.name);
-    setPhone((prev) => prev || user.phone || "");
-    void loadAccountData();
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setFullName((prev) => prev || user.name);
+      setPhone((prev) => prev || user.phone || "");
+      void loadAccountData();
+    });
+    return () => {
+      active = false;
+    };
   }, [user, loadAccountData]);
 
   const handleSaveAddress = async (event: FormEvent<HTMLFormElement>) => {

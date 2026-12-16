@@ -71,7 +71,20 @@ export default function AdminPage() {
   const [cache, setCache] = useState<AdminDataCache>(EMPTY_CACHE);
   const [loadingKeys, setLoadingKeys] =
     useState<Record<AdminCacheKey, boolean>>(INITIAL_LOADING);
+  const [loadedKeys, setLoadedKeys] = useState<Set<AdminCacheKey>>(
+    () => new Set(),
+  );
   const loadedKeysRef = useRef<Set<AdminCacheKey>>(new Set());
+
+  const markKeyLoaded = useCallback((key: AdminCacheKey) => {
+    loadedKeysRef.current.add(key);
+    setLoadedKeys((prev) => {
+      if (prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }, []);
 
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -118,7 +131,7 @@ export default function AdminPage() {
               overview?: OverviewDashboardData;
             };
             setCache((prev) => ({ ...prev, overview: data.overview ?? null }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "reports") {
           const res = await fetch("/api/admin/reports", { cache: "no-store" });
@@ -127,14 +140,14 @@ export default function AdminPage() {
               reports?: SalesAndPerformanceData;
             };
             setCache((prev) => ({ ...prev, reports: data.reports ?? null }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "orders") {
           const res = await fetch("/api/admin/orders", { cache: "no-store" });
           if (res.ok) {
             const data = (await res.json()) as { orders?: OrderWithItems[] };
             setCache((prev) => ({ ...prev, orders: data.orders ?? [] }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "customers") {
           const res = await fetch("/api/admin/customers", {
@@ -145,7 +158,7 @@ export default function AdminPage() {
               customers?: AdminCustomerRecord[];
             };
             setCache((prev) => ({ ...prev, customers: data.customers ?? [] }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "products") {
           const res = await fetch("/api/admin/products", { cache: "no-store" });
@@ -159,8 +172,8 @@ export default function AdminPage() {
               products: data.products ?? [],
               weights: data.weights ?? prev.weights,
             }));
-            loadedKeysRef.current.add(key);
-            if (data.weights) loadedKeysRef.current.add("weights");
+            markKeyLoaded(key);
+            if (data.weights) markKeyLoaded("weights");
           }
         } else if (key === "weights") {
           const res = await fetch("/api/admin/weights", { cache: "no-store" });
@@ -169,7 +182,7 @@ export default function AdminPage() {
               weights?: AdminWeightLabelRecord[];
             };
             setCache((prev) => ({ ...prev, weights: data.weights ?? [] }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "categories") {
           const res = await fetch("/api/admin/categories", {
@@ -183,7 +196,7 @@ export default function AdminPage() {
               ...prev,
               categories: data.categories ?? [],
             }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "content") {
           const res = await fetch("/api/admin/content", { cache: "no-store" });
@@ -192,7 +205,7 @@ export default function AdminPage() {
               items?: AdminSiteContentRecord[];
             };
             setCache((prev) => ({ ...prev, content: data.items ?? [] }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         } else if (key === "settings") {
           const res = await fetch("/api/admin/settings", { cache: "no-store" });
@@ -201,7 +214,7 @@ export default function AdminPage() {
               settings?: AdminSettingRecord[];
             };
             setCache((prev) => ({ ...prev, settings: data.settings ?? [] }));
-            loadedKeysRef.current.add(key);
+            markKeyLoaded(key);
           }
         }
       } catch {
@@ -210,13 +223,21 @@ export default function AdminPage() {
         setLoadingKeys((prev) => ({ ...prev, [key]: false }));
       }
     },
-    [notify],
+    [notify, markKeyLoaded],
   );
 
   // Fetch active tab only when not yet cached
   useEffect(() => {
     if (!admin) return;
-    void fetchSectionData(activeNav.cacheKey, false);
+    let active = true;
+    queueMicrotask(() => {
+      if (active) {
+        void fetchSectionData(activeNav.cacheKey, false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [admin, activeNav.cacheKey, fetchSectionData]);
 
   const handleLogout = async () => {
@@ -226,6 +247,7 @@ export default function AdminPage() {
       body: JSON.stringify({ role: "admin" }),
     });
     loadedKeysRef.current.clear();
+    setLoadedKeys(new Set());
     setCache(EMPTY_CACHE);
     setAdmin(null);
     setToast(null);
@@ -233,20 +255,20 @@ export default function AdminPage() {
 
   const sidebarCounts = useMemo<Partial<Record<AdminSectionId, number>>>(
     () => ({
-      orders: loadedKeysRef.current.has("orders")
+      orders: loadedKeys.has("orders")
         ? cache.orders.length
         : cache.overview?.kpis.totalOrders,
-      customers: loadedKeysRef.current.has("customers")
+      customers: loadedKeys.has("customers")
         ? cache.customers.length
         : cache.overview?.kpis.totalCustomers,
-      products: loadedKeysRef.current.has("products")
+      products: loadedKeys.has("products")
         ? cache.products.length
         : cache.overview?.kpis.totalProducts,
-      categories: loadedKeysRef.current.has("categories")
+      categories: loadedKeys.has("categories")
         ? cache.categories.length
         : undefined,
     }),
-    [cache],
+    [cache, loadedKeys],
   );
 
   if (checkingAuth) {

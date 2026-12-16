@@ -104,11 +104,13 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (!user) return;
-    setCustomerEmail((prev) => prev || user.email);
-    setCustomerName((prev) => prev || user.name);
-    if (user.phone) setCustomerPhone((prev) => prev || user.phone || "");
-
     let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setCustomerEmail((prev) => prev || user.email);
+      setCustomerName((prev) => prev || user.name);
+      if (user.phone) setCustomerPhone((prev) => prev || user.phone || "");
+    });
     fetch("/api/account/addresses", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { addresses?: UserAddress[] } | null) => {
