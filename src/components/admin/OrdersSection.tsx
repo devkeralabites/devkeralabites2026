@@ -5,13 +5,9 @@ import { OrderStatusBadge } from "@/components/OrderStatusBadge";
 import { formatRupees } from "@/data/products";
 import type { OrderWithItems } from "@/lib/db";
 import { AdminStatCard } from "./charts";
+import { OrdersSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
-import {
-  AdminCard,
-  AdminEmptyState,
-  AdminLoadingState,
-  AdminSelect,
-} from "./ui";
+import { AdminCard, AdminEmptyState, AdminSelect } from "./ui";
 
 const STATUS_OPTIONS = [
   "placed",
@@ -154,7 +150,7 @@ export function OrdersSection({
               key={status}
               type="button"
               onClick={() => setStatusFilter(status)}
-              className={`cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
+              className={`cursor-pointer rounded-none border px-3 py-1.5 text-xs font-medium capitalize transition-colors ${
                 active
                   ? "border-green bg-green text-white"
                   : "border-ink/15 bg-white text-ink hover:bg-cream"
@@ -167,7 +163,7 @@ export function OrdersSection({
       </div>
 
       {loading ? (
-        <AdminLoadingState label="Loading orders..." />
+        <OrdersSkeleton />
       ) : filteredOrders.length === 0 ? (
         <AdminEmptyState message="No orders found for this filter." />
       ) : (

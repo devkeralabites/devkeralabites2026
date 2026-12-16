@@ -11,6 +11,42 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+function AnimatedLetters({
+  text,
+  startOffset = 0,
+}: {
+  text: string;
+  startOffset?: number;
+}) {
+  const words = text.split(" ");
+  let offset = startOffset;
+
+  return (
+    <>
+      {words.map((word, wordIdx) => {
+        const wordStart = offset;
+        offset += word.length + 1;
+        return (
+          <span
+            key={`${word}-${wordIdx}`}
+            className="mr-[0.22em] inline-block whitespace-nowrap last:mr-0"
+          >
+            {Array.from(word).map((char, charIdx) => (
+              <span
+                key={`${wordIdx}-${charIdx}`}
+                className="hero-letter-in inline-block"
+                style={{ animationDelay: `${(wordStart + charIdx) * 32}ms` }}
+              >
+                {char}
+              </span>
+            ))}
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
 export default async function ShopPage({
   searchParams,
 }: {
@@ -27,14 +63,26 @@ export default async function ShopPage({
 
   return (
     <main>
-      <section className="border-b border-[rgba(21,59,39,0.22)] bg-light-green px-5 py-14 md:px-[5%] md:py-20">
-        <p className="mb-3 text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
+      <section
+        data-no-reveal="true"
+        className="border-b border-[rgba(21,59,39,0.22)] bg-light-green px-5 py-14 md:px-[5%] md:py-20"
+      >
+        <p
+          className="hero-slide-left mb-3 text-[11px] font-extrabold uppercase tracking-[0.18em] text-green"
+          style={{ animationDelay: "40ms" }}
+        >
           Small-batch Kerala pantry
         </p>
         <h1 className="max-w-3xl font-display text-[clamp(52px,10vw,96px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-ink">
-          Shop all <em className="italic text-green">crunch.</em>
+          <AnimatedLetters text="Shop all" startOffset={0} />{" "}
+          <em className="italic text-green">
+            <AnimatedLetters text="crunch." startOffset={9} />
+          </em>
         </h1>
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-ink">
+        <p
+          className="hero-slide-left mt-4 max-w-xl text-base leading-relaxed text-ink"
+          style={{ animationDelay: "420ms" }}
+        >
           Cooked in pure coconut oil in Chathannoor, Kerala. Free shipping across
           India on orders above ₹499.
         </p>

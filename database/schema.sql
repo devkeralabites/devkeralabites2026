@@ -5,6 +5,7 @@
 
 CREATE TABLE IF NOT EXISTS products (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  product_code VARCHAR(32) DEFAULT NULL,
   slug VARCHAR(120) NOT NULL,
   name VARCHAR(160) NOT NULL,
   subtitle VARCHAR(200) NOT NULL,
@@ -17,6 +18,7 @@ CREATE TABLE IF NOT EXISTS products (
   badge VARCHAR(40) DEFAULT NULL,
   accent VARCHAR(20) NOT NULL DEFAULT '#b4cd72',
   image VARCHAR(500) NOT NULL,
+  images TEXT DEFAULT NULL,
   stock INT UNSIGNED NOT NULL DEFAULT 100,
   is_featured TINYINT(1) NOT NULL DEFAULT 0,
   ingredients TEXT NOT NULL,
@@ -24,8 +26,25 @@ CREATE TABLE IF NOT EXISTS products (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_products_slug (slug),
+  UNIQUE KEY uq_products_code (product_code),
   KEY idx_products_category (category),
   KEY idx_products_featured (is_featured)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS product_variants (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  product_id INT UNSIGNED NOT NULL,
+  weight_label VARCHAR(40) NOT NULL,
+  price_inr INT UNSIGNED NOT NULL,
+  compare_at_inr INT UNSIGNED DEFAULT NULL,
+  stock INT UNSIGNED NOT NULL DEFAULT 0,
+  sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_product_variant_weight (product_id, weight_label),
+  KEY idx_product_variants_product (product_id),
+  CONSTRAINT fk_product_variants_product
+    FOREIGN KEY (product_id) REFERENCES products(id)
+    ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS orders (
@@ -161,6 +180,16 @@ CREATE TABLE IF NOT EXISTS site_content (
   KEY idx_site_content_section (section, sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS weight_labels (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  label VARCHAR(40) NOT NULL,
+  sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_weight_labels_label (label)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS categories (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   slug VARCHAR(80) NOT NULL,
@@ -172,24 +201,6 @@ CREATE TABLE IF NOT EXISTS categories (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_categories_slug (slug)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS pages (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  slug VARCHAR(140) NOT NULL,
-  title VARCHAR(200) NOT NULL,
-  page_type ENUM('blog', 'page') NOT NULL DEFAULT 'blog',
-  excerpt VARCHAR(320) DEFAULT NULL,
-  content LONGTEXT NOT NULL,
-  cover_image VARCHAR(500) DEFAULT NULL,
-  author VARCHAR(120) DEFAULT NULL,
-  status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
-  published_at DATETIME DEFAULT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_pages_slug (slug),
-  KEY idx_pages_type_status (page_type, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS site_settings (

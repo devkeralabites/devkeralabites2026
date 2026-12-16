@@ -28,22 +28,76 @@ export function ProductDetailClient({
   const router = useRouter();
   const { addToCart } = useCart();
   const [quantity, setQuantity] = useState(1);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [activeVariantIdx, setActiveVariantIdx] = useState(0);
+
+  const variants =
+    product.variants && product.variants.length > 0
+      ? product.variants
+      : [
+          {
+            weightLabel: product.weightLabel,
+            price: product.price,
+            compareAtPrice: product.compareAtPrice,
+            stock: product.stock,
+          },
+        ];
+  const activeVariant = variants[activeVariantIdx] ?? variants[0];
+
+  const gallery =
+    product.images && product.images.length > 0
+      ? product.images
+      : [product.image];
+  const currentImage = gallery[activeImageIdx] ?? product.image;
+
+  const selectedProduct: Product = {
+    ...product,
+    weightLabel: activeVariant.weightLabel,
+    price: activeVariant.price,
+    compareAtPrice: activeVariant.compareAtPrice,
+    stock: activeVariant.stock,
+  };
 
   const handleBuyNow = () => {
-    addToCart(product, quantity, false);
+    addToCart(selectedProduct, quantity, false);
     router.push("/checkout");
   };
 
   return (
     <main className="bg-cream pb-28 md:pb-0">
       <section className="grid grid-cols-1 bg-paper md:grid-cols-2">
-        <div className="relative flex items-center justify-center overflow-hidden p-0 md:min-h-[760px] md:px-10 md:py-6">
-          <SnackImage
-            image={product.image}
-            alt={`${product.name} — ${product.subtitle}`}
-            className="h-auto w-full object-contain md:h-[720px] md:w-auto md:max-w-full"
-            eager
-          />
+        <div className="relative flex flex-col-reverse items-center justify-center gap-4 overflow-hidden px-4 pb-6 pt-4 md:min-h-[760px] md:flex-row md:items-start md:justify-center md:gap-4 md:px-8 md:py-10">
+          <div className="flex shrink-0 flex-row items-center justify-center gap-3 md:flex-col md:items-start md:justify-start">
+            {gallery.map((imgUrl, idx) => (
+              <button
+                key={`${imgUrl}-${idx}`}
+                type="button"
+                onClick={() => setActiveImageIdx(idx)}
+                aria-label={`View image ${idx + 1}`}
+                aria-pressed={idx === activeImageIdx}
+                className={`h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-md border-2 bg-cream transition-all md:h-24 md:w-24 ${
+                  idx === activeImageIdx
+                    ? "border-green ring-2 ring-green/30"
+                    : "border-ink/20 opacity-75 hover:border-ink/50 hover:opacity-100"
+                }`}
+              >
+                <SnackImage
+                  image={imgUrl}
+                  alt={`${product.name} thumbnail ${idx + 1}`}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
+          </div>
+
+          <div className="flex w-full items-center justify-center md:w-auto md:max-w-[calc(100%-7rem)]">
+            <SnackImage
+              image={currentImage}
+              alt={`${product.name} — ${product.subtitle}`}
+              className="h-auto w-full object-contain md:h-[680px] md:w-auto md:max-w-full"
+              eager
+            />
+          </div>
         </div>
 
         <div className="flex flex-col justify-center bg-paper px-5 py-10 md:px-[6vw] md:py-16">
@@ -56,7 +110,10 @@ export function ProductDetailClient({
                   : "Traditional Sweets"}
             </span>
             <span className="rounded-full bg-light-green px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-ink">
-              {product.stock > 0 ? "In stock" : "Out of stock"}
+              {activeVariant.stock > 0 ? "In stock" : "Out of stock"}
+            </span>
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
+              Code: {product.productCode}
             </span>
           </div>
 
@@ -69,17 +126,44 @@ export function ProductDetailClient({
 
           <div className="mt-6 flex items-baseline gap-3">
             <strong className="font-display text-4xl font-black text-ink">
-              {formatRupees(product.price)}
+              {formatRupees(activeVariant.price)}
             </strong>
-            {product.compareAtPrice && (
+            {activeVariant.compareAtPrice && (
               <span className="text-base text-muted line-through">
-                {formatRupees(product.compareAtPrice)}
+                {formatRupees(activeVariant.compareAtPrice)}
               </span>
             )}
             <span className="text-xs font-bold uppercase tracking-[0.08em] text-muted">
               Incl. of all taxes
             </span>
           </div>
+
+          {variants.length > 1 && (
+            <div className="mt-5">
+              <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">
+                Select Pack Weight
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {variants.map((v, idx) => {
+                  const selected = idx === activeVariantIdx;
+                  return (
+                    <button
+                      key={v.weightLabel}
+                      type="button"
+                      onClick={() => setActiveVariantIdx(idx)}
+                      className={`cursor-pointer border-2 px-3.5 py-2 text-xs font-extrabold uppercase tracking-[0.06em] transition-colors ${
+                        selected
+                          ? "border-ink bg-green text-white shadow-[3px_3px_0_var(--ink)]"
+                          : "border-ink/30 bg-white text-ink hover:border-ink"
+                      }`}
+                    >
+                      {v.weightLabel} · {formatRupees(v.price)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <p className="mt-6 max-w-xl text-base leading-relaxed text-ink">
             {product.description}
@@ -110,10 +194,10 @@ export function ProductDetailClient({
 
             <button
               type="button"
-              onClick={() => addToCart(product, quantity, true)}
+              onClick={() => addToCart(selectedProduct, quantity, true)}
               className="inline-flex min-h-14 flex-1 items-center justify-center gap-4 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
             >
-              Add to bag · {formatRupees(product.price * quantity)}
+              Add to bag · {formatRupees(activeVariant.price * quantity)}
               <Icon name="plus" size={18} className="brightness-0 invert" />
             </button>
 
@@ -140,7 +224,9 @@ export function ProductDetailClient({
               <span className="font-bold uppercase tracking-[0.08em] text-muted">
                 Pack Weight
               </span>
-              <span className="font-bold text-ink">{product.weightLabel}</span>
+              <span className="font-bold text-ink">
+                {activeVariant.weightLabel}
+              </span>
             </div>
             <div>
               <span className="block font-bold uppercase tracking-[0.08em] text-muted">
@@ -190,8 +276,10 @@ export function ProductDetailClient({
               {product.name}
             </p>
             <p className="mt-1 text-xs font-extrabold text-green">
-              {formatRupees(product.price * quantity)}
-              {quantity > 1 ? ` · Qty ${quantity}` : ` · ${product.weightLabel}`}
+              {formatRupees(activeVariant.price * quantity)}
+              {quantity > 1
+                ? ` · Qty ${quantity}`
+                : ` · ${activeVariant.weightLabel}`}
             </p>
           </div>
 
@@ -200,7 +288,7 @@ export function ProductDetailClient({
             onClick={handleBuyNow}
             className="inline-flex min-h-12 shrink-0 items-center justify-center gap-3 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[4px_4px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--ink)] md:min-h-14 md:px-8"
           >
-            Checkout · {formatRupees(product.price * quantity)}
+            Checkout · {formatRupees(activeVariant.price * quantity)}
             <Icon name="arrow" className="brightness-0 invert" />
           </button>
         </div>

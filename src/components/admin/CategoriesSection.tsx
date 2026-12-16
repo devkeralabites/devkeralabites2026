@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import type { AdminCategoryRecord } from "@/lib/admin-db";
 import { AdminStatCard } from "./charts";
+import { CategoriesSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminBadge,
@@ -12,7 +13,6 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInput,
-  AdminLoadingState,
   AdminModal,
   AdminTextarea,
 } from "./ui";
@@ -273,7 +273,7 @@ export function CategoriesSection({
       />
 
       {loading ? (
-        <AdminLoadingState label="Loading categories..." />
+        <CategoriesSkeleton />
       ) : categories.length === 0 ? (
         <AdminEmptyState message="No categories found in MySQL." />
       ) : (

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AdminSettingRecord } from "@/lib/admin-db";
+import { SettingsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminButton,
@@ -9,8 +10,18 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInput,
-  AdminLoadingState,
+  AdminSelect,
 } from "./ui";
+
+function isBooleanSetting(item: AdminSettingRecord, currentVal: string): boolean {
+  const normalized = currentVal.trim().toLowerCase();
+  if (normalized === "true" || normalized === "false") return true;
+  return (
+    item.settingGroup === "payments" ||
+    item.settingKey.startsWith("enable_") ||
+    item.settingKey.endsWith("_enabled")
+  );
+}
 
 type SettingsSectionProps = {
   settings: AdminSettingRecord[];
@@ -78,7 +89,7 @@ export function SettingsSection({
   };
 
   if (loading) {
-    return <AdminLoadingState label="Loading settings..." />;
+    return <SettingsSkeleton />;
   }
 
   return (
@@ -93,19 +104,42 @@ export function SettingsSection({
                 {group} Settings
               </h3>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                {list.map((item) => (
-                  <AdminField key={item.settingKey} label={item.label}>
-                    <AdminInput
-                      value={values[item.settingKey] ?? ""}
-                      onChange={(e) =>
-                        setValues((prev) => ({
-                          ...prev,
-                          [item.settingKey]: e.target.value,
-                        }))
-                      }
-                    />
-                  </AdminField>
-                ))}
+                {list.map((item) => {
+                  const val = values[item.settingKey] ?? "";
+                  const isBool = isBooleanSetting(item, val);
+                  return (
+                    <AdminField key={item.settingKey} label={item.label}>
+                      {isBool ? (
+                        <AdminSelect
+                          value={
+                            val.trim().toLowerCase() === "false"
+                              ? "false"
+                              : "true"
+                          }
+                          onChange={(e) =>
+                            setValues((prev) => ({
+                              ...prev,
+                              [item.settingKey]: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="true">Enabled</option>
+                          <option value="false">Disabled</option>
+                        </AdminSelect>
+                      ) : (
+                        <AdminInput
+                          value={val}
+                          onChange={(e) =>
+                            setValues((prev) => ({
+                              ...prev,
+                              [item.settingKey]: e.target.value,
+                            }))
+                          }
+                        />
+                      )}
+                    </AdminField>
+                  );
+                })}
               </div>
             </AdminCard>
           ))}

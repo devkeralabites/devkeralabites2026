@@ -9,10 +9,10 @@ import { CustomersSection } from "@/components/admin/CustomersSection";
 import { InventorySection } from "@/components/admin/InventorySection";
 import { OrdersSection } from "@/components/admin/OrdersSection";
 import { OverviewSection } from "@/components/admin/OverviewSection";
-import { PagesSection } from "@/components/admin/PagesSection";
 import { ProductsSection } from "@/components/admin/ProductsSection";
 import { SalesRevenueSection } from "@/components/admin/SalesRevenueSection";
 import { SettingsSection } from "@/components/admin/SettingsSection";
+import { WeightsSection } from "@/components/admin/WeightsSection";
 import {
   ALL_ADMIN_NAV_ITEMS,
   type AdminCacheKey,
@@ -20,14 +20,15 @@ import {
   type AdminSectionId,
   type NotifyFn,
 } from "@/components/admin/types";
+import { AdminAppSkeleton } from "@/components/admin/skeletons";
 import { AdminButton, AdminToastBanner } from "@/components/admin/ui";
 import type { AuthUser } from "@/context/AuthContext";
 import type { Product } from "@/data/products";
 import type {
   AdminCategoryRecord,
   AdminCustomerRecord,
-  AdminPageRecord,
   AdminSettingRecord,
+  AdminWeightLabelRecord,
   OverviewDashboardData,
   SalesAndPerformanceData,
 } from "@/lib/admin-db";
@@ -43,8 +44,8 @@ const EMPTY_CACHE: AdminDataCache = {
   customers: [],
   products: [],
   categories: [],
+  weights: [],
   content: [],
-  pages: [],
   settings: [],
 };
 
@@ -55,8 +56,8 @@ const INITIAL_LOADING: Record<AdminCacheKey, boolean> = {
   customers: false,
   products: false,
   categories: false,
+  weights: false,
   content: false,
-  pages: false,
   settings: false,
 };
 
@@ -149,8 +150,25 @@ export default function AdminPage() {
         } else if (key === "products") {
           const res = await fetch("/api/admin/products", { cache: "no-store" });
           if (res.ok) {
-            const data = (await res.json()) as { products?: Product[] };
-            setCache((prev) => ({ ...prev, products: data.products ?? [] }));
+            const data = (await res.json()) as {
+              products?: Product[];
+              weights?: AdminWeightLabelRecord[];
+            };
+            setCache((prev) => ({
+              ...prev,
+              products: data.products ?? [],
+              weights: data.weights ?? prev.weights,
+            }));
+            loadedKeysRef.current.add(key);
+            if (data.weights) loadedKeysRef.current.add("weights");
+          }
+        } else if (key === "weights") {
+          const res = await fetch("/api/admin/weights", { cache: "no-store" });
+          if (res.ok) {
+            const data = (await res.json()) as {
+              weights?: AdminWeightLabelRecord[];
+            };
+            setCache((prev) => ({ ...prev, weights: data.weights ?? [] }));
             loadedKeysRef.current.add(key);
           }
         } else if (key === "categories") {
@@ -174,13 +192,6 @@ export default function AdminPage() {
               items?: AdminSiteContentRecord[];
             };
             setCache((prev) => ({ ...prev, content: data.items ?? [] }));
-            loadedKeysRef.current.add(key);
-          }
-        } else if (key === "pages") {
-          const res = await fetch("/api/admin/pages", { cache: "no-store" });
-          if (res.ok) {
-            const data = (await res.json()) as { pages?: AdminPageRecord[] };
-            setCache((prev) => ({ ...prev, pages: data.pages ?? [] }));
             loadedKeysRef.current.add(key);
           }
         } else if (key === "settings") {
@@ -234,21 +245,12 @@ export default function AdminPage() {
       categories: loadedKeysRef.current.has("categories")
         ? cache.categories.length
         : undefined,
-      pages: loadedKeysRef.current.has("pages")
-        ? cache.pages.length
-        : undefined,
     }),
     [cache],
   );
 
   if (checkingAuth) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-cream/60 px-5 py-16">
-        <p className="text-sm font-medium text-muted">
-          Checking admin session...
-        </p>
-      </main>
-    );
+    return <AdminAppSkeleton />;
   }
 
   if (!admin) {
@@ -284,12 +286,12 @@ export default function AdminPage() {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-ink/12 bg-white px-5 py-3.5 md:px-8">
+        <header className="sticky top-0 z-20 flex min-h-[88px] flex-wrap items-center justify-between gap-4 border-b border-ink/20 bg-[#bce0ae] px-5 py-3 md:px-8 lg:h-[88px]">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="inline-flex cursor-pointer rounded-lg border border-ink/20 bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-cream lg:hidden"
+              className="inline-flex cursor-pointer rounded-none border border-ink/20 bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-cream lg:hidden"
               aria-label="Open admin sidebar"
             >
               ☰ Menu
@@ -298,7 +300,7 @@ export default function AdminPage() {
               <h1 className="text-lg font-semibold text-ink md:text-xl">
                 {activeNav.label}
               </h1>
-              <p className="text-xs text-muted">{activeNav.description}</p>
+              <p className="text-xs text-ink/75">{activeNav.description}</p>
             </div>
           </div>
 
@@ -363,6 +365,7 @@ export default function AdminPage() {
           {activeSection === "products" && (
             <ProductsSection
               products={cache.products}
+              weights={cache.weights}
               loading={loadingKeys.products}
               onChange={(products) =>
                 setCache((prev) => ({ ...prev, products }))
@@ -389,6 +392,15 @@ export default function AdminPage() {
               onChange={(categories) =>
                 setCache((prev) => ({ ...prev, categories }))
               }
+              notify={notify}
+            />
+          )}
+
+          {activeSection === "weights" && (
+            <WeightsSection
+              weights={cache.weights}
+              loading={loadingKeys.weights}
+              onChange={(weights) => setCache((prev) => ({ ...prev, weights }))}
               notify={notify}
             />
           )}
@@ -422,15 +434,6 @@ export default function AdminPage() {
               defaultSection="faq"
               loading={loadingKeys.content}
               onChange={(content) => setCache((prev) => ({ ...prev, content }))}
-              notify={notify}
-            />
-          )}
-
-          {activeSection === "pages" && (
-            <PagesSection
-              pages={cache.pages}
-              loading={loadingKeys.pages}
-              onChange={(pages) => setCache((prev) => ({ ...prev, pages }))}
               notify={notify}
             />
           )}

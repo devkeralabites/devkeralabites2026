@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { formatRupees } from "@/data/products";
 import type { AdminCustomerRecord } from "@/lib/admin-db";
+import { TableRowsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminButton,
@@ -10,7 +11,6 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInput,
-  AdminLoadingState,
   AdminModal,
   AdminTextarea,
 } from "./ui";
@@ -171,7 +171,7 @@ export function CustomersSection({
                 handleAddFiles(e.target.files);
                 e.target.value = "";
               }}
-              className="block w-full cursor-pointer rounded-lg border border-ink/20 bg-white px-3 py-2 text-xs text-ink file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-light-green"
+              className="block w-full cursor-pointer rounded-none border border-ink/20 bg-white px-3 py-2 text-xs text-ink file:mr-3 file:cursor-pointer file:rounded-none file:border-0 file:bg-cream file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-light-green"
             />
           </AdminField>
 
@@ -180,7 +180,7 @@ export function CustomersSection({
               {files.map((file, idx) => (
                 <span
                   key={`${file.name}-${idx}`}
-                  className="inline-flex items-center gap-2 rounded-full border border-ink/15 bg-cream px-3 py-1 text-xs font-medium text-ink"
+                  className="inline-flex items-center gap-2 rounded-none border border-ink/15 bg-cream px-3 py-1 text-xs font-medium text-ink"
                 >
                   <span>
                     {file.name} ({Math.max(1, Math.round(file.size / 1024))} KB)
@@ -214,7 +214,7 @@ export function CustomersSection({
       </AdminModal>
 
       {loading ? (
-        <AdminLoadingState label="Loading customers..." />
+        <TableRowsSkeleton rows={5} />
       ) : customers.length === 0 ? (
         <AdminEmptyState message="No registered customers yet." />
       ) : (

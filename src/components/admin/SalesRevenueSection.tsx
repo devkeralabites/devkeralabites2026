@@ -4,13 +4,13 @@ import { useState, type FormEvent } from "react";
 import { formatRupees } from "@/data/products";
 import type { SalesAndPerformanceData } from "@/lib/admin-db";
 import { AdminBarChart, AdminStatCard } from "./charts";
+import { SalesRevenueSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminButton,
   AdminCard,
   AdminField,
   AdminInput,
-  AdminLoadingState,
   AdminSelect,
 } from "./ui";
 
@@ -87,10 +87,10 @@ export function SalesRevenueSection({
   };
 
   if (loading && !data) {
-    return <AdminLoadingState label="Loading sales & revenue reports..." />;
+    return <SalesRevenueSkeleton />;
   }
   if (!data) {
-    return <AdminLoadingState label="No sales data loaded." />;
+    return <SalesRevenueSkeleton />;
   }
 
   const { summary, dailyRevenue, monthlyRevenue, availableYears } = data;

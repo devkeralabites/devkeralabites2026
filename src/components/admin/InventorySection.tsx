@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { SnackImage } from "@/components/SnackImage";
 import { formatRupees, type Product } from "@/data/products";
 import { AdminStatCard } from "./charts";
+import { StatCardsSkeleton, TableRowsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminBadge,
@@ -11,7 +12,6 @@ import {
   AdminCard,
   AdminEmptyState,
   AdminInput,
-  AdminLoadingState,
 } from "./ui";
 
 type InventorySectionProps = {
@@ -52,7 +52,7 @@ export function InventorySection({
         return false;
       }
       if (!q) return true;
-      const code = `kb-${String(p.id).padStart(3, "0")}`;
+      const code = p.productCode.toLowerCase();
       return (
         String(p.id) === q ||
         `#${p.id}` === q ||
@@ -97,7 +97,12 @@ export function InventorySection({
   };
 
   if (loading) {
-    return <AdminLoadingState label="Loading inventory..." />;
+    return (
+      <div className="space-y-6">
+        <StatCardsSkeleton count={4} />
+        <TableRowsSkeleton rows={6} withThumb />
+      </div>
+    );
   }
 
   return (
@@ -137,7 +142,7 @@ export function InventorySection({
               key={tab.id}
               type="button"
               onClick={() => setFilter(tab.id)}
-              className={`cursor-pointer rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors ${
+              className={`cursor-pointer rounded-none border px-3.5 py-2 text-xs font-medium transition-colors ${
                 filter === tab.id
                   ? "border-green bg-green text-white"
                   : "border-ink/15 bg-white text-ink hover:bg-cream"
@@ -182,11 +187,11 @@ export function InventorySection({
                   return (
                     <tr key={product.id}>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-ink">
-                        KB-{String(product.id).padStart(3, "0")}
+                        {product.productCode}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-ink/12 bg-cream/60">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-none border border-ink/12 bg-cream/60">
                             <SnackImage
                               image={product.image}
                               alt={product.name}

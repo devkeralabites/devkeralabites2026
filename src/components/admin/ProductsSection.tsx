@@ -8,7 +8,9 @@ import {
   type ProductCategory,
   type SpiceLevel,
 } from "@/data/products";
+import type { AdminWeightLabelRecord } from "@/lib/admin-db";
 import { AdminStatCard } from "./charts";
+import { TableRowsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminBadge,
@@ -18,7 +20,6 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInput,
-  AdminLoadingState,
   AdminModal,
   AdminSelect,
   AdminTextarea,
@@ -26,64 +27,90 @@ import {
 
 type ProductsSectionProps = {
   products: Product[];
+  weights: AdminWeightLabelRecord[];
   loading: boolean;
   onChange: (next: Product[]) => void;
   notify: NotifyFn;
 };
 
+type VariantDraft = {
+  weightLabel: string;
+  originalPrice: string;
+  salePrice: string;
+  stock: string;
+};
+
 type ProductDraft = {
   id?: number;
-  slug: string;
+  productCode?: string;
   name: string;
   subtitle: string;
   description: string;
   category: ProductCategory;
   spiceLevel: SpiceLevel;
-  weightLabel: string;
-  price: string;
-  compareAtPrice: string;
-  badge: string;
-  accent: string;
-  image: string;
-  stock: string;
+  variants: VariantDraft[];
+  images: [string, string, string];
   isFeatured: boolean;
   ingredients: string;
 };
 
-const EMPTY_PRODUCT: ProductDraft = {
-  slug: "",
-  name: "",
-  subtitle: "",
-  description: "",
-  category: "chips",
-  spiceLevel: "mild",
-  weightLabel: "",
-  price: "",
-  compareAtPrice: "",
-  badge: "",
-  accent: "",
-  image: "",
-  stock: "",
-  isFeatured: false,
-  ingredients: "",
-};
+function makeEmptyDraft(defaultWeight: string): ProductDraft {
+  return {
+    name: "",
+    subtitle: "",
+    description: "",
+    category: "chips",
+    spiceLevel: "mild",
+    variants: [
+      {
+        weightLabel: defaultWeight,
+        originalPrice: "",
+        salePrice: "",
+        stock: "",
+      },
+    ],
+    images: ["", "", ""],
+    isFeatured: false,
+    ingredients: "",
+  };
+}
 
 function toDraft(p: Product): ProductDraft {
+  const remoteImages = p.images
+    .filter((u) => /^https?:\/\//i.test(u) || u.startsWith("/"))
+    .slice(0, 3);
+  const imageSlots: [string, string, string] = [
+    remoteImages[0] ?? "",
+    remoteImages[1] ?? "",
+    remoteImages[2] ?? "",
+  ];
+  const variantList: VariantDraft[] =
+    p.variants && p.variants.length > 0
+      ? p.variants.map((v) => ({
+          weightLabel: v.weightLabel,
+          originalPrice: v.compareAtPrice ? String(v.compareAtPrice) : "",
+          salePrice: String(v.price),
+          stock: String(v.stock),
+        }))
+      : [
+          {
+            weightLabel: p.weightLabel,
+            originalPrice: p.compareAtPrice ? String(p.compareAtPrice) : "",
+            salePrice: String(p.price),
+            stock: String(p.stock),
+          },
+        ];
+
   return {
     id: p.id,
-    slug: p.slug,
+    productCode: p.productCode,
     name: p.name,
     subtitle: p.subtitle,
     description: p.description,
     category: p.category,
     spiceLevel: p.spiceLevel,
-    weightLabel: p.weightLabel,
-    price: String(p.price),
-    compareAtPrice: p.compareAtPrice ? String(p.compareAtPrice) : "",
-    badge: p.badge ?? "",
-    accent: p.accent,
-    image: p.image,
-    stock: String(p.stock),
+    variants: variantList,
+    images: imageSlots,
     isFeatured: p.isFeatured,
     ingredients: p.ingredients,
   };
@@ -91,6 +118,7 @@ function toDraft(p: Product): ProductDraft {
 
 export function ProductsSection({
   products,
+  weights,
   loading,
   onChange,
   notify,
@@ -100,8 +128,14 @@ export function ProductsSection({
   const [draft, setDraft] = useState<ProductDraft | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
-  const [uploadingId, setUploadingId] = useState<number | null>(null);
+  const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
+  const modalUploading = uploadingSlot !== null;
   const [deleting, setDeleting] = useState(false);
+
+  const activeWeights = useMemo(
+    () => weights.filter((w) => w.isActive),
+    [weights],
+  );
 
   const stats = useMemo(() => {
     const total = products.length;
@@ -122,32 +156,124 @@ export function ProductsSection({
       return (
         p.name.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q) ||
+        p.productCode.toLowerCase().includes(q) ||
         p.slug.toLowerCase().includes(q)
       );
     });
   }, [products, query, categoryFilter]);
 
+  const handleSlotImageUpload = async (
+    slotIndex: number,
+    file: File | null,
+  ) => {
+    if (!file || !draft) return;
+    setUploadingSlot(slotIndex);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: form,
+      });
+      const data = (await res.json()) as { url?: string; error?: string };
+      if (!res.ok || !data.url) {
+        notify("error", data.error || `Failed to upload "${file.name}".`);
+      } else {
+        setDraft((prev) => {
+          if (!prev) return prev;
+          const next: [string, string, string] = [...prev.images];
+          next[slotIndex] = data.url!;
+          return { ...prev, images: next };
+        });
+        notify("success", "Image uploaded to Cloudinary.");
+      }
+    } catch {
+      notify("error", "Network error while uploading image.");
+    } finally {
+      setUploadingSlot(null);
+    }
+  };
+
+  const addVariantRow = () => {
+    if (!draft) return;
+    const used = new Set(draft.variants.map((v) => v.weightLabel));
+    const nextWeight =
+      activeWeights.find((w) => !used.has(w.label))?.label ?? "";
+    setDraft({
+      ...draft,
+      variants: [
+        ...draft.variants,
+        {
+          weightLabel: nextWeight,
+          originalPrice: "",
+          salePrice: "",
+          stock: "",
+        },
+      ],
+    });
+  };
+
+  const updateVariantRow = (
+    idx: number,
+    patch: Partial<VariantDraft>,
+  ) => {
+    setDraft((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        variants: prev.variants.map((row, i) =>
+          i === idx ? { ...row, ...patch } : row,
+        ),
+      };
+    });
+  };
+
+  const removeVariantRow = (idx: number) => {
+    setDraft((prev) => {
+      if (!prev || prev.variants.length <= 1) return prev;
+      return {
+        ...prev,
+        variants: prev.variants.filter((_, i) => i !== idx),
+      };
+    });
+  };
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     if (!draft) return;
+
+    const validVariants = draft.variants
+      .filter((v) => v.weightLabel.trim() && Number(v.salePrice) > 0)
+      .map((v) => ({
+        weightLabel: v.weightLabel.trim(),
+        price: Number(v.salePrice),
+        compareAtPrice: v.originalPrice ? Number(v.originalPrice) : undefined,
+        stock: Math.max(0, Number(v.stock || 0)),
+      }));
+
+    if (validVariants.length === 0) {
+      notify("error", "Please add at least one weight with a valid sale price.");
+      return;
+    }
+
     setSaving(true);
     try {
+      const first = validVariants[0];
+      const totalStock = validVariants.reduce((sum, v) => sum + v.stock, 0);
+      const cleanedImages = draft.images.map((u) => u.trim()).filter(Boolean);
       const payload = {
-        slug: draft.slug.trim().toLowerCase(),
         name: draft.name.trim(),
         subtitle: draft.subtitle.trim(),
         description: draft.description.trim(),
         category: draft.category,
         spiceLevel: draft.spiceLevel,
-        weightLabel: draft.weightLabel.trim(),
-        price: Number(draft.price),
-        compareAtPrice: draft.compareAtPrice
-          ? Number(draft.compareAtPrice)
-          : null,
-        badge: draft.badge.trim() || null,
-        accent: draft.accent.trim(),
-        image: draft.image.trim(),
-        stock: Number(draft.stock || 0),
+        weightLabel: first.weightLabel,
+        price: first.price,
+        compareAtPrice: first.compareAtPrice ?? null,
+        image: cleanedImages[0] || "",
+        images: cleanedImages,
+        variants: validVariants,
+        stock: totalStock,
         isFeatured: draft.isFeatured,
         ingredients: draft.ingredients.trim(),
       };
@@ -174,42 +300,13 @@ export function ProductsSection({
         setDraft(null);
         notify(
           "success",
-          `Product "${data.product.name}" ${isEdit ? "updated" : "created"}.`,
+          `Product "${data.product.name}" (${data.product.productCode}) ${isEdit ? "updated" : "created"}.`,
         );
       }
     } catch {
       notify("error", "Network error while saving product.");
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleUpload = async (product: Product, file: File) => {
-    setUploadingId(product.id);
-    try {
-      const form = new FormData();
-      form.append("file", file);
-      form.append("productId", String(product.id));
-      form.append("publicId", product.slug);
-      const res = await fetch("/api/admin/upload", {
-        method: "POST",
-        body: form,
-      });
-      const data = (await res.json()) as { url?: string; error?: string };
-      if (!res.ok || !data.url) {
-        notify("error", data.error || "Cloudinary upload failed.");
-      } else {
-        onChange(
-          products.map((p) =>
-            p.id === product.id ? { ...p, image: data.url! } : p,
-          ),
-        );
-        notify("success", `Uploaded "${product.name}" image to Cloudinary.`);
-      }
-    } catch {
-      notify("error", "Network error while uploading image.");
-    } finally {
-      setUploadingId(null);
     }
   };
 
@@ -245,14 +342,20 @@ export function ProductsSection({
         <AdminStatCard
           label="Total Stock Units"
           value={stats.totalStock.toLocaleString("en-IN")}
-          sublabel="Across all catalog products"
+          sublabel="Across all weights & products"
           accent="green"
         />
         <AdminStatCard
           label="Low / Out of Stock"
           value={stats.lowStock + stats.outOfStock}
           sublabel={`Low (≤15): ${stats.lowStock} · Out: ${stats.outOfStock}`}
-          accent={stats.outOfStock > 0 ? "red" : stats.lowStock > 0 ? "yellow" : "green"}
+          accent={
+            stats.outOfStock > 0
+              ? "red"
+              : stats.lowStock > 0
+                ? "yellow"
+                : "green"
+          }
         />
       </div>
 
@@ -260,7 +363,7 @@ export function ProductsSection({
         <div className="flex flex-1 flex-row items-center gap-3">
           <div className="flex-1 sm:max-w-xs">
             <AdminInput
-              placeholder="Search products..."
+              placeholder="Search by code or name..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -280,7 +383,9 @@ export function ProductsSection({
         <AdminButton
           variant="primary"
           className="shrink-0"
-          onClick={() => setDraft(EMPTY_PRODUCT)}
+          onClick={() =>
+            setDraft(makeEmptyDraft(activeWeights[0]?.label ?? ""))
+          }
         >
           + Add Product
         </AdminButton>
@@ -289,30 +394,23 @@ export function ProductsSection({
       <AdminModal
         open={Boolean(draft)}
         title={
-          draft?.id ? `Edit Product — ${draft.name}` : "Add New Product"
+          draft?.id
+            ? `Edit Product — ${draft.productCode || draft.name}`
+            : "Add New Product"
         }
-        subtitle="Changes are saved directly to MySQL."
         maxWidth="max-w-3xl"
-        onClose={() => !saving && setDraft(null)}
+        onClose={() => !saving && !modalUploading && setDraft(null)}
       >
         {draft && (
-          <form onSubmit={handleSave} className="space-y-4">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <form onSubmit={handleSave} className="space-y-5">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <AdminField label="Product Name">
                 <AdminInput
                   required
+                  placeholder="Enter product name"
                   value={draft.name}
                   onChange={(e) =>
                     setDraft((d) => (d ? { ...d, name: e.target.value } : d))
-                  }
-                />
-              </AdminField>
-              <AdminField label="Slug (URL)">
-                <AdminInput
-                  required
-                  value={draft.slug}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, slug: e.target.value } : d))
                   }
                 />
               </AdminField>
@@ -361,78 +459,203 @@ export function ProductsSection({
                   <option value="sweet">Sweet</option>
                 </AdminSelect>
               </AdminField>
-              <AdminField label="Weight Label">
-                <AdminInput
-                  required
-                  value={draft.weightLabel}
-                  onChange={(e) =>
-                    setDraft((d) =>
-                      d ? { ...d, weightLabel: e.target.value } : d,
-                    )
-                  }
-                />
-              </AdminField>
-              <AdminField label="Price (₹)">
-                <AdminInput
-                  type="number"
-                  min={1}
-                  required
-                  value={draft.price}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, price: e.target.value } : d))
-                  }
-                />
-              </AdminField>
-              <AdminField label="Compare At Price (₹, optional)">
-                <AdminInput
-                  type="number"
-                  min={0}
-                  value={draft.compareAtPrice}
-                  onChange={(e) =>
-                    setDraft((d) =>
-                      d ? { ...d, compareAtPrice: e.target.value } : d,
-                    )
-                  }
-                />
-              </AdminField>
-              <AdminField label="Stock">
-                <AdminInput
-                  type="number"
-                  min={0}
-                  required
-                  value={draft.stock}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, stock: e.target.value } : d))
-                  }
-                />
-              </AdminField>
-              <AdminField label="Badge (optional)">
-                <AdminInput
-                  placeholder="Optional badge"
-                  value={draft.badge}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, badge: e.target.value } : d))
-                  }
-                />
-              </AdminField>
-              <AdminField label="Card Accent Hex">
-                <AdminInput
-                  value={draft.accent}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, accent: e.target.value } : d))
-                  }
-                />
-              </AdminField>
-              <AdminField label="Image URL">
-                <AdminInput
-                  placeholder="Image URL"
-                  value={draft.image}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, image: e.target.value } : d))
-                  }
-                />
-              </AdminField>
             </div>
+
+            {/* Weight-wise Variants (Price & Stock per Weight) */}
+            <div className="space-y-3 rounded-none border border-ink/15 bg-cream/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-ink">
+                    Weight Variants (Price &amp; Stock per Weight)
+                  </p>
+                  <p className="text-[11px] text-muted">
+                    Add multiple pack weights (e.g. 150 g, 250 g, 500 g) with
+                    separate prices and stock.
+                  </p>
+                </div>
+                <AdminButton variant="secondary" onClick={addVariantRow}>
+                  + Add Weight
+                </AdminButton>
+              </div>
+
+              <div className="space-y-2.5">
+                {draft.variants.map((variant, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-1 items-end gap-2.5 rounded-none border border-ink/10 bg-white p-3 sm:grid-cols-[1.2fr_1fr_1fr_0.9fr_auto]"
+                  >
+                    <AdminField label="Weight">
+                      <AdminSelect
+                        required
+                        value={variant.weightLabel}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { weightLabel: e.target.value })
+                        }
+                      >
+                        <option value="">Select</option>
+                        {activeWeights.map((w) => (
+                          <option key={w.id} value={w.label}>
+                            {w.label}
+                          </option>
+                        ))}
+                        {variant.weightLabel &&
+                          !activeWeights.some(
+                            (w) => w.label === variant.weightLabel,
+                          ) && (
+                            <option value={variant.weightLabel}>
+                              {variant.weightLabel}
+                            </option>
+                          )}
+                      </AdminSelect>
+                    </AdminField>
+
+                    <AdminField label="Original Price (₹)">
+                      <AdminInput
+                        type="number"
+                        min={0}
+                        placeholder="MRP"
+                        value={variant.originalPrice}
+                        onChange={(e) =>
+                          updateVariantRow(idx, {
+                            originalPrice: e.target.value,
+                          })
+                        }
+                      />
+                    </AdminField>
+
+                    <AdminField label="Sale Price (₹)">
+                      <AdminInput
+                        type="number"
+                        min={1}
+                        required
+                        placeholder="Price"
+                        value={variant.salePrice}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { salePrice: e.target.value })
+                        }
+                      />
+                    </AdminField>
+
+                    <AdminField label="Stock">
+                      <AdminInput
+                        type="number"
+                        min={0}
+                        required
+                        placeholder="Qty"
+                        value={variant.stock}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { stock: e.target.value })
+                        }
+                      />
+                    </AdminField>
+
+                    <AdminButton
+                      variant="danger"
+                      disabled={draft.variants.length <= 1}
+                      onClick={() => removeVariantRow(idx)}
+                      aria-label="Remove weight variant"
+                      className="px-2.5 py-2"
+                    >
+                      ✕
+                    </AdminButton>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <AdminField
+              label="Product Images (Main + 2 Additional Images)"
+              hint="Upload up to 3 images. The first image is the main product image."
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {[
+                  { index: 0, label: "Main Image" },
+                  { index: 1, label: "Image 2 (Optional)" },
+                  { index: 2, label: "Image 3 (Optional)" },
+                ].map((slot) => {
+                  const url = draft.images[slot.index];
+                  const isSlotUploading = uploadingSlot === slot.index;
+                  return (
+                    <div
+                      key={slot.index}
+                      className="flex flex-col gap-2 rounded-none border border-ink/15 bg-cream/40 p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-semibold text-ink">
+                          {slot.label}
+                        </span>
+                        {url && (
+                          <button
+                            type="button"
+                            disabled={modalUploading}
+                            onClick={() =>
+                              setDraft((d) => {
+                                if (!d) return d;
+                                const next: [string, string, string] = [
+                                  ...d.images,
+                                ];
+                                next[slot.index] = "";
+                                return { ...d, images: next };
+                              })
+                            }
+                            aria-label={`Remove ${slot.label}`}
+                            className="cursor-pointer rounded-none px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="relative flex h-28 w-full items-center justify-center overflow-hidden rounded-none border border-dashed border-ink/20 bg-white">
+                        {url ? (
+                          <>
+                            <SnackImage
+                              image={url}
+                              alt={`${draft.name || "Product"} ${slot.label}`}
+                              className="h-full w-full object-contain p-1"
+                            />
+                            {slot.index === 0 && (
+                              <span className="absolute bottom-1.5 left-1.5 rounded-none bg-green px-1.5 py-0.5 text-[9px] font-bold text-white">
+                                Main
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-muted">
+                            No image
+                          </span>
+                        )}
+                      </div>
+
+                      <label
+                        className={`inline-flex cursor-pointer items-center justify-center rounded-none border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                          slot.index === 0
+                            ? "border-green bg-green text-white hover:bg-teal"
+                            : "border-ink/20 bg-white text-ink hover:bg-cream"
+                        } ${modalUploading ? "pointer-events-none opacity-60" : ""}`}
+                      >
+                        {isSlotUploading
+                          ? "Uploading..."
+                          : url
+                            ? "Replace Image"
+                            : "+ Upload Image"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={modalUploading}
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null;
+                            void handleSlotImageUpload(slot.index, file);
+                            e.target.value = "";
+                          }}
+                        />
+                      </label>
+                    </div>
+                  );
+                })}
+              </div>
+            </AdminField>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <AdminField label="Description">
@@ -475,12 +698,16 @@ export function ProductsSection({
               <div className="flex items-center gap-2">
                 <AdminButton
                   variant="secondary"
-                  disabled={saving}
+                  disabled={saving || modalUploading}
                   onClick={() => setDraft(null)}
                 >
                   Cancel
                 </AdminButton>
-                <AdminButton type="submit" variant="primary" disabled={saving}>
+                <AdminButton
+                  type="submit"
+                  variant="primary"
+                  disabled={saving || modalUploading}
+                >
                   {saving
                     ? "Saving..."
                     : draft.id
@@ -503,7 +730,7 @@ export function ProductsSection({
       />
 
       {loading ? (
-        <AdminLoadingState label="Loading products..." />
+        <TableRowsSkeleton rows={6} withThumb />
       ) : filtered.length === 0 ? (
         <AdminEmptyState message="No products match your filter." />
       ) : (
@@ -512,10 +739,11 @@ export function ProductsSection({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-ink/10 bg-cream/45 text-muted">
                 <tr>
+                  <th className="px-4 py-3 font-semibold">Code</th>
                   <th className="px-4 py-3 font-semibold">Product</th>
                   <th className="px-4 py-3 font-semibold">Category</th>
-                  <th className="px-4 py-3 font-semibold">Price</th>
-                  <th className="px-4 py-3 font-semibold">Stock</th>
+                  <th className="px-4 py-3 font-semibold">Weights &amp; Prices</th>
+                  <th className="px-4 py-3 font-semibold">Total Stock</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 text-right font-semibold">Actions</th>
                 </tr>
@@ -523,12 +751,14 @@ export function ProductsSection({
               <tbody className="divide-y divide-ink/10">
                 {filtered.map((product) => {
                   const hasRemote = /^https?:\/\//i.test(product.image);
-                  const uploading = uploadingId === product.id;
                   return (
                     <tr key={product.id} className="hover:bg-cream/25">
+                      <td className="px-4 py-3 font-mono text-xs font-semibold text-ink">
+                        {product.productCode}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
-                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-ink/12 bg-cream/60">
+                          <div className="h-12 w-12 shrink-0 overflow-hidden rounded-none border border-ink/12 bg-cream/60">
                             <SnackImage
                               image={product.image}
                               alt={product.name}
@@ -549,14 +779,20 @@ export function ProductsSection({
                         {product.category}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="font-semibold text-green">
-                          {formatRupees(product.price)}
-                        </span>
-                        {product.compareAtPrice && (
-                          <span className="ml-1.5 text-[11px] text-muted line-through">
-                            {formatRupees(product.compareAtPrice)}
-                          </span>
-                        )}
+                        <div className="flex flex-wrap gap-1.5">
+                          {product.variants.map((v) => (
+                            <span
+                              key={v.weightLabel}
+                              className="inline-flex items-center gap-1 rounded-none border border-ink/12 bg-cream/60 px-2 py-0.5 text-[11px] font-medium text-ink"
+                            >
+                              <span>{v.weightLabel}</span>
+                              <span className="font-semibold text-green">
+                                {formatRupees(v.price)}
+                              </span>
+                              <span className="text-muted">({v.stock})</span>
+                            </span>
+                          ))}
+                        </div>
                       </td>
                       <td className="px-4 py-3 font-medium text-ink">
                         {product.stock}
@@ -564,7 +800,9 @@ export function ProductsSection({
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <AdminBadge tone={hasRemote ? "green" : "neutral"}>
-                            {hasRemote ? "Cloudinary" : "No Image"}
+                            {hasRemote
+                              ? `${product.images.length} img`
+                              : "No Image"}
                           </AdminBadge>
                           {product.isFeatured && (
                             <AdminBadge tone="yellow">Featured</AdminBadge>
@@ -573,20 +811,6 @@ export function ProductsSection({
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center justify-end gap-2">
-                          <label className="inline-flex cursor-pointer items-center rounded-lg border border-green bg-green px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-teal">
-                            {uploading ? "Uploading..." : "Upload"}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              disabled={uploading}
-                              className="hidden"
-                              onChange={(e) => {
-                                const file = e.target.files?.[0];
-                                e.target.value = "";
-                                if (file) void handleUpload(product, file);
-                              }}
-                            />
-                          </label>
                           <AdminButton
                             className="py-1.5"
                             onClick={() => setDraft(toDraft(product))}
@@ -613,4 +837,3 @@ export function ProductsSection({
     </div>
   );
 }
-

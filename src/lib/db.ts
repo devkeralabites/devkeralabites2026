@@ -3,7 +3,12 @@ import mysql, {
   type ResultSetHeader,
   type RowDataPacket,
 } from "mysql2/promise";
-import type { Product, ProductCategory, SpiceLevel } from "@/data/products";
+import type {
+  Product,
+  ProductCategory,
+  ProductVariant,
+  SpiceLevel,
+} from "@/data/products";
 import { type UserRole } from "@/lib/auth";
 
 declare global {
@@ -20,6 +25,29 @@ export function isDatabaseConfigured(): boolean {
   );
 }
 
+function resolveSslOptions(hostOrUri: string | undefined): {
+  minVersion: "TLSv1.2";
+  rejectUnauthorized: boolean;
+} | undefined {
+  const flag = process.env.MYSQL_SSL?.trim().toLowerCase();
+  if (flag === "false" || flag === "0") return undefined;
+
+  const target = (hostOrUri || "").toLowerCase();
+  const needsSsl =
+    flag === "true" ||
+    flag === "1" ||
+    target.includes("tidbcloud.com") ||
+    target.includes("ssl=true") ||
+    target.includes("ssl-mode=required");
+
+  if (!needsSsl) return undefined;
+
+  return {
+    minVersion: "TLSv1.2",
+    rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== "false",
+  };
+}
+
 export function getPool(): Pool {
   if (!isDatabaseConfigured()) {
     throw new Error(
@@ -29,19 +57,23 @@ export function getPool(): Pool {
 
   if (!globalThis.__keralaBitesPool) {
     if (process.env.DATABASE_URL?.trim()) {
+      const ssl = resolveSslOptions(process.env.DATABASE_URL);
       globalThis.__keralaBitesPool = mysql.createPool({
         uri: process.env.DATABASE_URL,
+        ...(ssl ? { ssl } : {}),
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0,
       });
     } else {
+      const ssl = resolveSslOptions(process.env.MYSQL_HOST);
       globalThis.__keralaBitesPool = mysql.createPool({
         host: process.env.MYSQL_HOST,
         port: Number(process.env.MYSQL_PORT || "3306"),
         user: process.env.MYSQL_USER,
         password: process.env.MYSQL_PASSWORD || "",
         database: process.env.MYSQL_DATABASE,
+        ...(ssl ? { ssl } : {}),
         waitForConnections: true,
         connectionLimit: 10,
         queueLimit: 0,
@@ -231,6 +263,36 @@ export async function ensureSchemaAndSeed(): Promise<void> {
       `);
 
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS product_variants (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          product_id INT UNSIGNED NOT NULL,
+          weight_label VARCHAR(40) NOT NULL,
+          price_inr INT UNSIGNED NOT NULL,
+          compare_at_inr INT UNSIGNED DEFAULT NULL,
+          stock INT UNSIGNED NOT NULL DEFAULT 0,
+          sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_product_variant_weight (product_id, weight_label),
+          KEY idx_product_variants_product (product_id),
+          CONSTRAINT fk_product_variants_product
+            FOREIGN KEY (product_id) REFERENCES products(id)
+            ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS weight_labels (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          label VARCHAR(40) NOT NULL,
+          sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_weight_labels_label (label)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS categories (
           id INT UNSIGNED NOT NULL AUTO_INCREMENT,
           slug VARCHAR(80) NOT NULL,
@@ -242,26 +304,6 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           PRIMARY KEY (id),
           UNIQUE KEY uq_categories_slug (slug)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
-      `);
-
-      await pool.query(`
-        CREATE TABLE IF NOT EXISTS pages (
-          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-          slug VARCHAR(140) NOT NULL,
-          title VARCHAR(200) NOT NULL,
-          page_type ENUM('blog', 'page') NOT NULL DEFAULT 'blog',
-          excerpt VARCHAR(320) DEFAULT NULL,
-          content LONGTEXT NOT NULL,
-          cover_image VARCHAR(500) DEFAULT NULL,
-          author VARCHAR(120) DEFAULT NULL,
-          status ENUM('draft', 'published') NOT NULL DEFAULT 'draft',
-          published_at DATETIME DEFAULT NULL,
-          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-          PRIMARY KEY (id),
-          UNIQUE KEY uq_pages_slug (slug),
-          KEY idx_pages_type_status (page_type, status)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
 
@@ -287,6 +329,7 @@ export async function ensureSchemaAndSeed(): Promise<void> {
 
 type ProductRow = RowDataPacket & {
   id: number;
+  product_code?: string | null;
   slug: string;
   name: string;
   subtitle: string;
@@ -299,14 +342,69 @@ type ProductRow = RowDataPacket & {
   badge: string | null;
   accent: string;
   image: string;
+  images?: string | null;
   stock: number;
   is_featured: number;
   ingredients: string;
 };
 
-function mapProductRow(row: ProductRow): Product {
+function parseImagesColumn(
+  rawImages: string | null | undefined,
+  primaryImage: string,
+): string[] {
+  const list: string[] = [];
+  if (rawImages) {
+    try {
+      const parsed = JSON.parse(rawImages) as unknown;
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (typeof item === "string" && item.trim() && !list.includes(item.trim())) {
+            list.push(item.trim());
+          }
+        }
+      }
+    } catch {
+      // ignore invalid json
+    }
+  }
+  const trimmedPrimary = primaryImage?.trim();
+  if (trimmedPrimary && !list.includes(trimmedPrimary)) {
+    list.unshift(trimmedPrimary);
+  }
+  return list;
+}
+
+type ProductVariantRow = RowDataPacket & {
+  id: number;
+  product_id: number;
+  weight_label: string;
+  price_inr: number;
+  compare_at_inr: number | null;
+  stock: number;
+  sort_order: number;
+};
+
+function mapProductRow(
+  row: ProductRow,
+  variants?: ProductVariant[],
+): Product {
+  const images = parseImagesColumn(row.images, row.image);
+  const resolvedVariants: ProductVariant[] =
+    variants && variants.length > 0
+      ? variants
+      : [
+          {
+            weightLabel: row.weight_label,
+            price: row.price_inr,
+            compareAtPrice: row.compare_at_inr ?? undefined,
+            stock: row.stock,
+          },
+        ];
+
   return {
     id: row.id,
+    productCode:
+      row.product_code?.trim() || `KB-${String(row.id).padStart(3, "0")}`,
     slug: row.slug,
     name: row.name,
     subtitle: row.subtitle,
@@ -318,11 +416,42 @@ function mapProductRow(row: ProductRow): Product {
     compareAtPrice: row.compare_at_inr ?? undefined,
     badge: row.badge ?? undefined,
     accent: row.accent,
-    image: row.image,
+    image: images[0] ?? row.image,
+    images,
+    variants: resolvedVariants,
     stock: row.stock,
     isFeatured: Boolean(row.is_featured),
     ingredients: row.ingredients,
   };
+}
+
+async function hydrateProductVariants(
+  pool: Pool,
+  rows: ProductRow[],
+): Promise<Product[]> {
+  if (rows.length === 0) return [];
+  const ids = rows.map((r) => r.id);
+  const [variantRows] = await pool.query<ProductVariantRow[]>(
+    `SELECT id, product_id, weight_label, price_inr, compare_at_inr, stock, sort_order
+     FROM product_variants
+     WHERE product_id IN (${ids.map(() => "?").join(",")})
+     ORDER BY sort_order ASC, id ASC`,
+    ids,
+  );
+  const byProduct = new Map<number, ProductVariant[]>();
+  for (const v of variantRows) {
+    const item: ProductVariant = {
+      id: Number(v.id),
+      weightLabel: String(v.weight_label),
+      price: Number(v.price_inr),
+      compareAtPrice: v.compare_at_inr ? Number(v.compare_at_inr) : undefined,
+      stock: Number(v.stock),
+    };
+    const bucket = byProduct.get(v.product_id);
+    if (bucket) bucket.push(item);
+    else byProduct.set(v.product_id, [item]);
+  }
+  return rows.map((row) => mapProductRow(row, byProduct.get(row.id)));
 }
 
 /** Fetches products strictly from MySQL. */
@@ -333,7 +462,7 @@ export async function getCatalogProducts(): Promise<Product[]> {
   const [rows] = await pool.query<ProductRow[]>(
     "SELECT * FROM products ORDER BY id ASC",
   );
-  return rows.map(mapProductRow);
+  return hydrateProductVariants(pool, rows);
 }
 
 export async function getProductBySlugFromDb(
@@ -346,7 +475,9 @@ export async function getProductBySlugFromDb(
     "SELECT * FROM products WHERE slug = ? LIMIT 1",
     [slug],
   );
-  return rows[0] ? mapProductRow(rows[0]) : undefined;
+  if (!rows[0]) return undefined;
+  const hydrated = await hydrateProductVariants(pool, rows);
+  return hydrated[0];
 }
 
 export type SiteContentItem = {
@@ -1157,7 +1288,7 @@ export async function saveContactMessage(input: {
 // ── Admin CMS & Store Management Helpers ──────────────────────────────────
 
 export type AdminProductInput = {
-  slug: string;
+  slug?: string;
   name: string;
   subtitle: string;
   description: string;
@@ -1167,45 +1298,160 @@ export type AdminProductInput = {
   price: number;
   compareAtPrice?: number | null;
   badge?: string | null;
-  accent: string;
+  accent?: string;
   image: string;
+  images?: string[];
+  variants?: ProductVariant[];
   stock: number;
   isFeatured: boolean;
   ingredients: string;
 };
+
+function normalizeVariants(input: AdminProductInput): ProductVariant[] {
+  const seen = new Set<string>();
+  const cleaned: ProductVariant[] = [];
+  for (const v of input.variants ?? []) {
+    const label = v.weightLabel?.trim();
+    if (!label) continue;
+    const key = label.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push({
+      weightLabel: label,
+      price: Math.max(0, Math.round(Number(v.price ?? 0))),
+      compareAtPrice:
+        v.compareAtPrice && Number(v.compareAtPrice) > 0
+          ? Math.round(Number(v.compareAtPrice))
+          : undefined,
+      stock: Math.max(0, Math.round(Number(v.stock ?? 0))),
+    });
+  }
+  if (cleaned.length === 0) {
+    cleaned.push({
+      weightLabel: input.weightLabel?.trim() || "150 g",
+      price: Math.max(0, Math.round(Number(input.price ?? 0))),
+      compareAtPrice:
+        input.compareAtPrice && Number(input.compareAtPrice) > 0
+          ? Math.round(Number(input.compareAtPrice))
+          : undefined,
+      stock: Math.max(0, Math.round(Number(input.stock ?? 0))),
+    });
+  }
+  return cleaned;
+}
+
+async function syncProductVariantsInDb(
+  pool: Pool,
+  productId: number,
+  variants: ProductVariant[],
+): Promise<void> {
+  await pool.query("DELETE FROM product_variants WHERE product_id = ?", [
+    productId,
+  ]);
+  for (let idx = 0; idx < variants.length; idx++) {
+    const v = variants[idx];
+    await pool.query(
+      `INSERT INTO product_variants (product_id, weight_label, price_inr, compare_at_inr, stock, sort_order)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
+        productId,
+        v.weightLabel,
+        v.price,
+        v.compareAtPrice ?? null,
+        v.stock,
+        idx + 1,
+      ],
+    );
+  }
+}
+
+function slugifyProduct(
+  name: string,
+  subtitle: string,
+  weightLabel: string,
+): string {
+  const parts = [name, subtitle];
+  if (
+    weightLabel &&
+    !subtitle.toLowerCase().includes(weightLabel.toLowerCase())
+  ) {
+    parts.push(weightLabel);
+  }
+  const base = parts
+    .join(" ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 100);
+  return base || `product-${Date.now()}`;
+}
 
 export async function createProductInDb(
   input: AdminProductInput,
 ): Promise<Product> {
   await ensureSchemaAndSeed();
   const pool = getPool();
+
+  const variants = normalizeVariants(input);
+  const primary = variants[0];
+  const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
+
+  const normalizedImages = (input.images ?? [])
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const primaryImage = input.image?.trim() || normalizedImages[0] || "";
+  if (primaryImage && !normalizedImages.includes(primaryImage)) {
+    normalizedImages.unshift(primaryImage);
+  }
+
+  let slug =
+    input.slug?.trim().toLowerCase() ||
+    slugifyProduct(input.name, input.subtitle, primary.weightLabel);
+  const [slugRows] = await pool.query<RowDataPacket[]>(
+    "SELECT id FROM products WHERE slug = ? LIMIT 1",
+    [slug],
+  );
+  if (slugRows.length > 0) {
+    slug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+  }
+
   const [res] = await pool.query<ResultSetHeader>(
     `INSERT INTO products
-      (slug, name, subtitle, description, category, spice_level, weight_label, price_inr, compare_at_inr, badge, accent, image, stock, is_featured, ingredients)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (slug, name, subtitle, description, category, spice_level, weight_label, price_inr, compare_at_inr, badge, accent, image, images, stock, is_featured, ingredients)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
-      input.slug.trim().toLowerCase(),
+      slug,
       input.name.trim(),
       input.subtitle.trim(),
       input.description.trim(),
       input.category,
       input.spiceLevel,
-      input.weightLabel.trim(),
-      Math.max(0, Math.round(input.price)),
-      input.compareAtPrice ? Math.max(0, Math.round(input.compareAtPrice)) : null,
+      primary.weightLabel,
+      primary.price,
+      primary.compareAtPrice ?? null,
       input.badge?.trim() || null,
-      input.accent.trim() || "#b4cd72",
-      input.image.trim(),
-      Math.max(0, Math.round(input.stock)),
+      input.accent?.trim() || "#b4cd72",
+      primaryImage,
+      normalizedImages.length > 0 ? JSON.stringify(normalizedImages) : null,
+      totalStock,
       input.isFeatured ? 1 : 0,
       input.ingredients.trim(),
     ],
   );
+
+  const productCode = `KB-${String(res.insertId).padStart(3, "0")}`;
+  await pool.query("UPDATE products SET product_code = ? WHERE id = ?", [
+    productCode,
+    res.insertId,
+  ]);
+  await syncProductVariantsInDb(pool, res.insertId, variants);
+
   const [rows] = await pool.query<ProductRow[]>(
     "SELECT * FROM products WHERE id = ? LIMIT 1",
     [res.insertId],
   );
-  return mapProductRow(rows[0]);
+  const hydrated = await hydrateProductVariants(pool, rows);
+  return hydrated[0];
 }
 
 export async function updateProductInDb(
@@ -1215,36 +1461,51 @@ export async function updateProductInDb(
   if (!isDatabaseConfigured()) return null;
   await ensureSchemaAndSeed();
   const pool = getPool();
+
+  const variants = normalizeVariants(input);
+  const primary = variants[0];
+  const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
+
+  const normalizedImages = (input.images ?? [])
+    .map((u) => u.trim())
+    .filter(Boolean);
+  const primaryImage = input.image?.trim() || normalizedImages[0] || "";
+  if (primaryImage && !normalizedImages.includes(primaryImage)) {
+    normalizedImages.unshift(primaryImage);
+  }
+
   await pool.query(
     `UPDATE products
-     SET slug = ?, name = ?, subtitle = ?, description = ?, category = ?, spice_level = ?,
-         weight_label = ?, price_inr = ?, compare_at_inr = ?, badge = ?, accent = ?,
-         image = ?, stock = ?, is_featured = ?, ingredients = ?
+     SET name = ?, subtitle = ?, description = ?, category = ?, spice_level = ?,
+         weight_label = ?, price_inr = ?, compare_at_inr = ?,
+         image = ?, images = ?, stock = ?, is_featured = ?, ingredients = ?
      WHERE id = ?`,
     [
-      input.slug.trim().toLowerCase(),
       input.name.trim(),
       input.subtitle.trim(),
       input.description.trim(),
       input.category,
       input.spiceLevel,
-      input.weightLabel.trim(),
-      Math.max(0, Math.round(input.price)),
-      input.compareAtPrice ? Math.max(0, Math.round(input.compareAtPrice)) : null,
-      input.badge?.trim() || null,
-      input.accent.trim() || "#b4cd72",
-      input.image.trim(),
-      Math.max(0, Math.round(input.stock)),
+      primary.weightLabel,
+      primary.price,
+      primary.compareAtPrice ?? null,
+      primaryImage,
+      normalizedImages.length > 0 ? JSON.stringify(normalizedImages) : null,
+      totalStock,
       input.isFeatured ? 1 : 0,
       input.ingredients.trim(),
       id,
     ],
   );
+  await syncProductVariantsInDb(pool, id, variants);
+
   const [rows] = await pool.query<ProductRow[]>(
     "SELECT * FROM products WHERE id = ? LIMIT 1",
     [id],
   );
-  return rows[0] ? mapProductRow(rows[0]) : null;
+  if (!rows[0]) return null;
+  const hydrated = await hydrateProductVariants(pool, rows);
+  return hydrated[0];
 }
 
 export async function deleteProductInDb(id: number): Promise<boolean> {

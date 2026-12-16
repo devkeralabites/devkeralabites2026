@@ -63,7 +63,7 @@ export function AdminBarChart({
       </div>
 
       {data.length === 0 ? (
-        <div className="flex h-44 items-center justify-center rounded-lg border border-dashed border-ink/15 bg-cream/35 px-4 text-center text-xs text-muted">
+        <div className="flex h-44 items-center justify-center rounded-none border border-dashed border-ink/15 bg-cream/35 px-4 text-center text-xs text-muted">
           {emptyMessage}
         </div>
       ) : (
@@ -80,13 +80,13 @@ export function AdminBarChart({
                   key={point.label}
                   className="group relative flex h-full flex-1 flex-col items-center justify-end gap-1.5"
                 >
-                  <div className="pointer-events-none absolute -top-1 hidden whitespace-nowrap rounded bg-ink px-2 py-0.5 text-[10px] font-medium text-white shadow group-hover:block">
+                  <div className="pointer-events-none absolute -top-1 hidden whitespace-nowrap rounded-none bg-ink px-2 py-0.5 text-[10px] font-medium text-white shadow group-hover:block">
                     {point.label}: {formatValue(point.value)}
                     {point.secondary ? ` (${point.secondary})` : ""}
                   </div>
                   <div className="flex h-full w-full items-end justify-center">
                     <div
-                      className="w-full max-w-[36px] rounded-t-md transition-opacity group-hover:opacity-85"
+                      className="w-full max-w-[36px] rounded-none transition-opacity group-hover:opacity-85"
                       style={{
                         height: `${pct}%`,
                         backgroundColor: barColor,
@@ -124,9 +124,9 @@ export function AdminProgressRow({
         <span className="truncate font-medium text-ink">{label}</span>
         <span className="shrink-0 text-muted">{valueLabel}</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-cream">
+      <div className="h-2 w-full overflow-hidden rounded-none bg-cream">
         <div
-          className="h-full rounded-full transition-all"
+          className="h-full rounded-none transition-all"
           style={{ width: `${safePct}%`, backgroundColor: color }}
         />
       </div>

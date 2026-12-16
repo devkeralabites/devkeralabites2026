@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { SnackImage } from "@/components/SnackImage";
 import { ADMIN_NAV_GROUPS, type AdminSectionId } from "./types";
 
 type AdminSidebarProps = {
@@ -26,11 +27,13 @@ export function AdminSidebar({
 }: AdminSidebarProps) {
   const sidebarBody = (
     <div className="flex h-full flex-col bg-ink text-white">
-      <div className="border-b border-white/10 px-5 py-4">
-        <p className="text-sm font-semibold text-white">
-          {brandName ? `${brandName} Admin` : "Admin Panel"}
-        </p>
-        <p className="mt-0.5 truncate text-xs text-white/65">{adminEmail}</p>
+      <div className="flex h-[88px] shrink-0 items-center justify-center border-b border-white/10 px-5 text-center">
+        <SnackImage
+          image="/logo/Kerala%20Bites%20Friends%E2%80%99%20Food%20Logo.png"
+          alt={brandName || "Kerala Bites"}
+          className="h-auto w-20 object-contain"
+          eager
+        />
       </div>
 
       <nav
@@ -54,7 +57,7 @@ export function AdminSidebar({
                       onSelect(item.id);
                       onCloseMobile();
                     }}
-                    className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors ${
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-none px-3 py-2 text-left text-sm font-medium transition-colors ${
                       active
                         ? "bg-green text-white"
                         : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -63,7 +66,7 @@ export function AdminSidebar({
                     <span>{item.label}</span>
                     {typeof count === "number" && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        className={`rounded-none px-2 py-0.5 text-[11px] font-semibold ${
                           active
                             ? "bg-yellow text-ink"
                             : "bg-white/12 text-white/80"
@@ -83,14 +86,14 @@ export function AdminSidebar({
       <div className="space-y-2 border-t border-white/10 p-3">
         <Link
           href="/"
-          className="block w-full rounded-lg border border-white/20 px-3 py-2 text-center text-xs font-medium text-white/90 transition-colors hover:bg-white/10"
+          className="block w-full rounded-none border border-white/20 px-3 py-2 text-center text-xs font-medium text-white/90 transition-colors hover:bg-white/10"
         >
           View Storefront ↗
         </Link>
         <button
           type="button"
           onClick={onLogout}
-          className="block w-full cursor-pointer rounded-lg border border-red-300/30 bg-red-500/15 px-3 py-2 text-center text-xs font-medium text-red-100 transition-colors hover:bg-red-600 hover:text-white"
+          className="block w-full cursor-pointer rounded-none border border-red-300/30 bg-red-500/15 px-3 py-2 text-center text-xs font-medium text-red-100 transition-colors hover:bg-red-600 hover:text-white"
         >
           Logout
         </button>

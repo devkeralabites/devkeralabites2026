@@ -2,8 +2,8 @@ import type { Product } from "@/data/products";
 import type {
   AdminCategoryRecord,
   AdminCustomerRecord,
-  AdminPageRecord,
   AdminSettingRecord,
+  AdminWeightLabelRecord,
   OverviewDashboardData,
   SalesAndPerformanceData,
 } from "@/lib/admin-db";
@@ -20,10 +20,10 @@ export type AdminSectionId =
   | "products"
   | "inventory"
   | "categories"
+  | "weights"
   | "banners"
   | "homepage"
   | "story"
-  | "pages"
   | "settings";
 
 export type AdminCacheKey =
@@ -33,8 +33,8 @@ export type AdminCacheKey =
   | "customers"
   | "products"
   | "categories"
+  | "weights"
   | "content"
-  | "pages"
   | "settings";
 
 export type AdminNavItem = {
@@ -100,6 +100,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Manage product categories and display order.",
         cacheKey: "categories",
       },
+      {
+        id: "weights",
+        label: "Weight Labels",
+        description: "Manage pack weight options shown in the product form.",
+        cacheKey: "weights",
+      },
     ],
   },
   {
@@ -122,12 +128,6 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: "Story & FAQs",
         description: "Manage story page hero, principles, and storefront FAQs.",
         cacheKey: "content",
-      },
-      {
-        id: "pages",
-        label: "Blog & Pages",
-        description: "Create, edit, and publish blog articles and static pages.",
-        cacheKey: "pages",
       },
     ],
   },
@@ -155,8 +155,8 @@ export type AdminDataCache = {
   customers: AdminCustomerRecord[];
   products: Product[];
   categories: AdminCategoryRecord[];
+  weights: AdminWeightLabelRecord[];
   content: AdminSiteContentRecord[];
-  pages: AdminPageRecord[];
   settings: AdminSettingRecord[];
 };
 

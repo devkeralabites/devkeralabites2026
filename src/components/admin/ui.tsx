@@ -18,7 +18,7 @@ export function AdminCard({
 }) {
   return (
     <div
-      className={`rounded-xl border border-ink/12 bg-white p-5 shadow-xs ${className}`}
+      className={`rounded-none border border-ink/12 bg-white p-5 shadow-xs ${className}`}
     >
       {children}
     </div>
@@ -44,7 +44,7 @@ export function AdminButton({
   return (
     <button
       type={type}
-      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]} ${className}`}
+      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-none px-3.5 py-2 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${BUTTON_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -66,7 +66,7 @@ export function AdminBadge({
 
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${styles}`}
+      className={`inline-flex items-center rounded-none border px-2.5 py-0.5 text-[11px] font-medium ${styles}`}
     >
       {children}
     </span>
@@ -92,7 +92,7 @@ export function AdminField({
 }
 
 const INPUT_BASE =
-  "w-full rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/60 outline-none transition-colors focus:border-green focus:ring-2 focus:ring-green/15 disabled:bg-cream/60 disabled:text-muted";
+  "w-full rounded-none border border-ink/20 bg-white px-3 py-2 text-sm text-ink placeholder:text-muted/60 outline-none transition-colors focus:border-green focus:ring-2 focus:ring-green/15 disabled:bg-cream/60 disabled:text-muted";
 
 export function AdminInput({
   className = "",
@@ -143,7 +143,7 @@ export function AdminToastBanner({
   return (
     <div
       role={isError ? "alert" : "status"}
-      className={`mb-5 flex items-center justify-between gap-4 rounded-lg border px-4 py-3 text-sm font-medium ${
+      className={`mb-5 flex items-center justify-between gap-4 rounded-none border px-4 py-3 text-sm font-medium ${
         isError
           ? "border-red-200 bg-red-50 text-red-700"
           : "border-green/30 bg-light-green text-ink"
@@ -201,7 +201,7 @@ export function AdminModal({
         aria-hidden="true"
       />
       <div
-        className={`relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-xl border border-ink/15 bg-white shadow-xl ${maxWidth}`}
+        className={`relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden rounded-none border border-ink/15 bg-white shadow-xl ${maxWidth}`}
       >
         <div className="flex items-start justify-between gap-4 border-b border-ink/10 px-6 py-4">
           <div>
@@ -214,7 +214,7 @@ export function AdminModal({
             type="button"
             onClick={onClose}
             aria-label="Close popup"
-            className="cursor-pointer rounded-lg p-1.5 text-xs text-muted transition-colors hover:bg-cream hover:text-ink"
+            className="cursor-pointer rounded-none p-1.5 text-xs text-muted transition-colors hover:bg-cream hover:text-ink"
           >
             ✕
           </button>

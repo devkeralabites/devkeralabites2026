@@ -92,21 +92,6 @@ export type AdminCategoryRecord = {
   productCount: number;
 };
 
-export type AdminPageRecord = {
-  id: number;
-  slug: string;
-  title: string;
-  pageType: "blog" | "page";
-  excerpt: string | null;
-  content: string;
-  coverImage: string | null;
-  author: string | null;
-  status: "draft" | "published";
-  publishedAt: string | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
 export type AdminSettingRecord = {
   settingKey: string;
   settingValue: string;
@@ -601,122 +586,6 @@ export async function deleteCategoryInDb(id: number): Promise<boolean> {
   return res.affectedRows > 0;
 }
 
-// ── Blog & Page Content Management ───────────────────────────────────────────
-
-function mapPageRow(r: RowDataPacket): AdminPageRecord {
-  return {
-    id: Number(r.id),
-    slug: String(r.slug),
-    title: String(r.title),
-    pageType: r.page_type === "page" ? "page" : "blog",
-    excerpt: r.excerpt ? String(r.excerpt) : null,
-    content: String(r.content ?? ""),
-    coverImage: r.cover_image ? String(r.cover_image) : null,
-    author: r.author ? String(r.author) : null,
-    status: r.status === "published" ? "published" : "draft",
-    publishedAt: r.published_at ? new Date(r.published_at).toISOString() : null,
-    createdAt: new Date(r.created_at).toISOString(),
-    updatedAt: new Date(r.updated_at).toISOString(),
-  };
-}
-
-export async function getPagesAdminFromDb(): Promise<AdminPageRecord[]> {
-  if (!isDatabaseConfigured()) return [];
-  await ensureSchemaAndSeed();
-  const pool = getPool();
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT * FROM pages ORDER BY updated_at DESC, id DESC",
-  );
-  return rows.map(mapPageRow);
-}
-
-export async function createPageInDb(input: {
-  slug: string;
-  title: string;
-  pageType: "blog" | "page";
-  excerpt?: string | null;
-  content: string;
-  coverImage?: string | null;
-  author?: string | null;
-  status: "draft" | "published";
-}): Promise<AdminPageRecord> {
-  await ensureSchemaAndSeed();
-  const pool = getPool();
-  const slug = input.slug.trim().toLowerCase();
-  const [res] = await pool.query<ResultSetHeader>(
-    `INSERT INTO pages (slug, title, page_type, excerpt, content, cover_image, author, status, published_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [
-      slug,
-      input.title.trim(),
-      input.pageType,
-      input.excerpt?.trim() || null,
-      input.content,
-      input.coverImage?.trim() || null,
-      input.author?.trim() || null,
-      input.status,
-      input.status === "published" ? new Date() : null,
-    ],
-  );
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT * FROM pages WHERE id = ? LIMIT 1",
-    [res.insertId],
-  );
-  return mapPageRow(rows[0]);
-}
-
-export async function updatePageInDb(
-  id: number,
-  input: {
-    slug: string;
-    title: string;
-    pageType: "blog" | "page";
-    excerpt?: string | null;
-    content: string;
-    coverImage?: string | null;
-    author?: string | null;
-    status: "draft" | "published";
-  },
-): Promise<AdminPageRecord | null> {
-  if (!isDatabaseConfigured()) return null;
-  await ensureSchemaAndSeed();
-  const pool = getPool();
-  await pool.query(
-    `UPDATE pages
-     SET slug = ?, title = ?, page_type = ?, excerpt = ?, content = ?, cover_image = ?,
-         author = ?, status = ?, published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN NOW() ELSE published_at END
-     WHERE id = ?`,
-    [
-      input.slug.trim().toLowerCase(),
-      input.title.trim(),
-      input.pageType,
-      input.excerpt?.trim() || null,
-      input.content,
-      input.coverImage?.trim() || null,
-      input.author?.trim() || null,
-      input.status,
-      input.status,
-      id,
-    ],
-  );
-  const [rows] = await pool.query<RowDataPacket[]>(
-    "SELECT * FROM pages WHERE id = ? LIMIT 1",
-    [id],
-  );
-  return rows[0] ? mapPageRow(rows[0]) : null;
-}
-
-export async function deletePageInDb(id: number): Promise<boolean> {
-  if (!isDatabaseConfigured()) return false;
-  await ensureSchemaAndSeed();
-  const pool = getPool();
-  const [res] = await pool.query<ResultSetHeader>(
-    "DELETE FROM pages WHERE id = ?",
-    [id],
-  );
-  return res.affectedRows > 0;
-}
-
 // ── Admin Settings ───────────────────────────────────────────────────────────
 
 export async function getSiteSettingsFromDb(): Promise<AdminSettingRecord[]> {
@@ -764,5 +633,77 @@ export async function upsertSiteSettingsInDb(
     );
   }
   return getSiteSettingsFromDb();
+}
+
+// ── Weight Labels Management ─────────────────────────────────────────────────
+
+export type AdminWeightLabelRecord = {
+  id: number;
+  label: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+export async function getWeightLabelsFromDb(): Promise<
+  AdminWeightLabelRecord[]
+> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT id, label, sort_order, is_active FROM weight_labels ORDER BY sort_order ASC, id ASC",
+  );
+  return rows.map((r) => ({
+    id: Number(r.id),
+    label: String(r.label),
+    sortOrder: Number(r.sort_order ?? 0),
+    isActive: Boolean(r.is_active),
+  }));
+}
+
+export async function createWeightLabelInDb(input: {
+  label: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}): Promise<AdminWeightLabelRecord> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const label = input.label.trim();
+  const sortOrder = Math.max(0, Math.round(input.sortOrder ?? 0));
+  const isActive = input.isActive ?? true;
+  const [res] = await pool.query<ResultSetHeader>(
+    "INSERT INTO weight_labels (label, sort_order, is_active) VALUES (?, ?, ?)",
+    [label, sortOrder, isActive ? 1 : 0],
+  );
+  return { id: Number(res.insertId), label, sortOrder, isActive };
+}
+
+export async function updateWeightLabelInDb(
+  id: number,
+  input: { label: string; sortOrder?: number; isActive?: boolean },
+): Promise<AdminWeightLabelRecord | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const label = input.label.trim();
+  const sortOrder = Math.max(0, Math.round(input.sortOrder ?? 0));
+  const isActive = input.isActive ?? true;
+  const [res] = await pool.query<ResultSetHeader>(
+    "UPDATE weight_labels SET label = ?, sort_order = ?, is_active = ? WHERE id = ?",
+    [label, sortOrder, isActive ? 1 : 0, id],
+  );
+  if (res.affectedRows === 0) return null;
+  return { id, label, sortOrder, isActive };
+}
+
+export async function deleteWeightLabelInDb(id: number): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [res] = await pool.query<ResultSetHeader>(
+    "DELETE FROM weight_labels WHERE id = ?",
+    [id],
+  );
+  return res.affectedRows > 0;
 }
 

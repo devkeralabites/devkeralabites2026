@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { SnackImage } from "@/components/SnackImage";
 import type { AdminSiteContentRecord } from "@/lib/db";
+import { ContentSectionSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
   AdminBadge,
@@ -12,7 +13,6 @@ import {
   AdminEmptyState,
   AdminField,
   AdminInput,
-  AdminLoadingState,
   AdminModal,
   AdminTextarea,
 } from "./ui";
@@ -390,7 +390,7 @@ export function ContentSection({
             {modalConfig.hasImage && (
               <AdminField label="Image">
                 <div className="flex flex-wrap items-center gap-4">
-                  <div className="h-20 w-28 shrink-0 overflow-hidden rounded-lg border border-ink/15 bg-cream/60">
+                  <div className="h-20 w-28 shrink-0 overflow-hidden rounded-none border border-ink/15 bg-cream/60">
                     <SnackImage
                       image={editing.image}
                       alt={editing.title || modalConfig.title}
@@ -398,7 +398,7 @@ export function ContentSection({
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="inline-flex cursor-pointer items-center rounded-lg border border-green bg-green px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal">
+                    <label className="inline-flex cursor-pointer items-center rounded-none border border-green bg-green px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-teal">
                       {modalUploading ? "Uploading..." : "Upload Image"}
                       <input
                         type="file"
@@ -494,7 +494,7 @@ export function ContentSection({
       />
 
       {loading ? (
-        <AdminLoadingState label="Loading website content..." />
+        <ContentSectionSkeleton />
       ) : (
         <div className="space-y-8">
           {groupedSections.map((group) => (
@@ -537,7 +537,7 @@ export function ContentSection({
                         <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
                           <div className="flex flex-1 gap-4">
                             {supportsImage && (
-                              <div className="h-24 w-32 shrink-0 overflow-hidden rounded-lg border border-ink/12 bg-cream/60">
+                              <div className="h-24 w-32 shrink-0 overflow-hidden rounded-none border border-ink/12 bg-cream/60">
                                 <SnackImage
                                   image={item.image || ""}
                                   alt={item.title || group.config.title}
@@ -579,7 +579,7 @@ export function ContentSection({
 
                           <div className="flex shrink-0 flex-wrap gap-2">
                             {supportsImage && (
-                              <label className="inline-flex cursor-pointer items-center rounded-lg border border-green bg-green px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-teal">
+                              <label className="inline-flex cursor-pointer items-center rounded-none border border-green bg-green px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-teal">
                                 {uploading ? "Uploading..." : "Upload Image"}
                                 <input
                                   type="file"

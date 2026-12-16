@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getWeightLabelsFromDb } from "@/lib/admin-db";
 import { getSession } from "@/lib/auth";
 import {
   createProductInDb,
@@ -28,8 +29,11 @@ export async function GET() {
   const authError = await requireAdmin();
   if (authError) return authError;
 
-  const products = await getCatalogProducts();
-  return NextResponse.json({ products });
+  const [products, weights] = await Promise.all([
+    getCatalogProducts(),
+    getWeightLabelsFromDb(),
+  ]);
+  return NextResponse.json({ products, weights });
 }
 
 export async function POST(request: Request) {
@@ -38,12 +42,16 @@ export async function POST(request: Request) {
 
   try {
     const body = (await request.json()) as Partial<AdminProductInput>;
-    if (!body.name?.trim() || !body.slug?.trim()) {
+    if (!body.name?.trim()) {
       return NextResponse.json(
-        { error: "Product name and slug are required." },
+        { error: "Product name is required." },
         { status: 400 },
       );
     }
+
+    const images = Array.isArray(body.images)
+      ? body.images.filter((u): u is string => typeof u === "string" && Boolean(u.trim()))
+      : [];
 
     const product = await createProductInDb({
       slug: body.slug,
@@ -52,12 +60,12 @@ export async function POST(request: Request) {
       description: body.description || "",
       category: body.category || "chips",
       spiceLevel: body.spiceLevel || "mild",
-      weightLabel: body.weightLabel || "150 g",
+      weightLabel: body.weightLabel || "",
       price: Number(body.price ?? 0),
       compareAtPrice: body.compareAtPrice ? Number(body.compareAtPrice) : null,
-      badge: body.badge || null,
-      accent: body.accent || "#b4cd72",
-      image: body.image || "",
+      image: body.image || images[0] || "",
+      images,
+      variants: Array.isArray(body.variants) ? body.variants : undefined,
       stock: Number(body.stock ?? 0),
       isFeatured: Boolean(body.isFeatured),
       ingredients: body.ingredients || "",

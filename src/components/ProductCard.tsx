@@ -44,6 +44,9 @@ export function ProductCard({
         }`}
       >
         <div>
+          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.08em] text-muted">
+            {product.productCode}
+          </p>
           <Link href={`/product/${product.slug}`} className="hover:text-green">
             <h3 className="font-display text-[clamp(20px,5vw,25px)] font-extrabold uppercase leading-none text-ink transition-colors group-hover:text-green md:text-[27px] md:leading-tight">
               {product.name}

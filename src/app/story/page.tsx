@@ -25,24 +25,39 @@ export default async function StoryPage() {
   return (
     <main>
       {storyHero && (
-        <section className="grid grid-cols-1 items-center gap-12 bg-teal px-5 py-16 text-white md:grid-cols-2 md:px-[5%] md:py-24">
+        <section
+          data-no-reveal="true"
+          className="grid min-h-[calc(100svh-107px)] grid-cols-1 items-center gap-8 bg-teal px-5 py-10 text-white md:h-[calc(100svh-121px)] md:grid-cols-2 md:gap-12 md:overflow-hidden md:px-[5%] md:py-10"
+        >
           <div>
             {storyHero.subtitle && (
-              <p className="mb-4 text-[11px] font-extrabold uppercase tracking-[0.18em] text-yellow">
+              <p
+                className="hero-slide-left mb-4 text-[11px] font-extrabold uppercase tracking-[0.18em] text-yellow"
+                style={{ animationDelay: "80ms" }}
+              >
                 {storyHero.subtitle}
               </p>
             )}
             {storyHero.title && (
-              <h1 className="font-display text-[clamp(52px,8vw,92px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-white">
+              <h1
+                className="hero-slide-left font-display text-[clamp(44px,7.5vw,88px)] font-black uppercase leading-[0.9] tracking-[-0.045em] text-white"
+                style={{ animationDelay: "200ms" }}
+              >
                 {storyHero.title}
               </h1>
             )}
             {storyHero.body && (
-              <p className="mt-6 max-w-xl text-base leading-relaxed text-white/80">
+              <p
+                className="hero-slide-left mt-5 max-w-xl text-sm leading-relaxed text-white/80 md:text-base"
+                style={{ animationDelay: "340ms" }}
+              >
                 {storyHero.body}
               </p>
             )}
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div
+              className="hero-slide-left mt-7 flex flex-wrap gap-4"
+              style={{ animationDelay: "480ms" }}
+            >
               {storyHero.ctaLabel && storyHero.ctaHref && (
                 <Link
                   href={storyHero.ctaHref}
@@ -61,13 +76,15 @@ export default async function StoryPage() {
           </div>
 
           {storyHero.image && (
-            <div className="relative mx-auto w-full max-w-md">
-              <SnackImage
-                image={storyHero.image}
-                alt={storyHero.title || "Kerala Bites story"}
-                className="h-auto w-full object-contain"
-                eager
-              />
+            <div className="relative mx-auto flex h-full w-full max-w-2xl items-center justify-center">
+              <div className="story-wave flex h-full w-full items-center justify-center">
+                <SnackImage
+                  image={storyHero.image}
+                  alt={storyHero.title || "Kerala Bites story"}
+                  className="max-h-[52svh] w-auto max-w-full object-contain md:max-h-[84svh]"
+                  eager
+                />
+              </div>
             </div>
           )}
         </section>

@@ -97,7 +97,7 @@ export function ShopCatalogClient({
   }, [products, category, sort]);
 
   return (
-    <div className="px-5 py-12 md:px-[5%] md:py-16">
+    <div className="overflow-x-hidden px-5 py-12 md:px-[5%] md:py-16">
       <div className="mb-6 flex flex-col gap-6 sm:mb-10 sm:border-b sm:border-[rgba(21,59,39,0.22)] sm:pb-8">
         <div className="grid grid-cols-2 items-center gap-2.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-4">
           <div className="hidden sm:flex sm:flex-wrap sm:gap-2">
@@ -295,13 +295,18 @@ export function ShopCatalogClient({
 
       {filtered.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-x-[18px] md:gap-y-10 xl:grid-cols-4">
-          {filtered.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              jars={product.category === "jars"}
-              onAdd={(item) => addToCart(item, 1, true)}
-            />
+          {filtered.map((product, idx) => (
+            <div
+              key={`${category}-${sort}-${product.id}`}
+              className="shop-card-rtl"
+              style={{ animationDelay: `${Math.min(idx, 12) * 75}ms` }}
+            >
+              <ProductCard
+                product={product}
+                jars={product.category === "jars"}
+                onAdd={(item) => addToCart(item, 1, true)}
+              />
+            </div>
           ))}
         </div>
       ) : (

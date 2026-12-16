@@ -8,13 +8,9 @@ import {
   AdminProgressRow,
   AdminStatCard,
 } from "./charts";
+import { OverviewSkeleton } from "./skeletons";
 import type { AdminSectionId } from "./types";
-import {
-  AdminBadge,
-  AdminButton,
-  AdminCard,
-  AdminLoadingState,
-} from "./ui";
+import { AdminBadge, AdminButton, AdminCard } from "./ui";
 
 type OverviewSectionProps = {
   data: OverviewDashboardData | null;
@@ -28,10 +24,10 @@ export function OverviewSection({
   onNavigate,
 }: OverviewSectionProps) {
   if (loading && !data) {
-    return <AdminLoadingState label="Loading dashboard overview..." />;
+    return <OverviewSkeleton />;
   }
   if (!data) {
-    return <AdminLoadingState label="No overview data loaded." />;
+    return <OverviewSkeleton />;
   }
 
   const { kpis, dailySeries, statusBreakdown, recentOrders, lowStockProducts } =
