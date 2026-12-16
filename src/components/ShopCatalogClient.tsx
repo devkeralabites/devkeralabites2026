@@ -298,7 +298,7 @@ export function ShopCatalogClient({
           {filtered.map((product, idx) => (
             <div
               key={`${category}-${sort}-${product.id}`}
-              className="shop-card-rtl"
+              className="shop-card-rtl h-full"
               style={{ animationDelay: `${Math.min(idx, 12) * 75}ms` }}
             >
               <ProductCard

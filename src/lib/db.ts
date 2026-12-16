@@ -48,6 +48,48 @@ function resolveSslOptions(hostOrUri: string | undefined): {
   };
 }
 
+const TRANSIENT_CODES = new Set([
+  "ECONNRESET",
+  "PROTOCOL_CONNECTION_LOST",
+  "EPIPE",
+  "ETIMEDOUT",
+]);
+
+function isTransientDbError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: string }).code;
+  return Boolean(code && TRANSIENT_CODES.has(code));
+}
+
+function attachRetryOnReset(pool: Pool): Pool {
+  const rawQuery = pool.query.bind(pool);
+  const rawExecute = pool.execute.bind(pool);
+
+  pool.query = (async (...args: Parameters<Pool["query"]>) => {
+    try {
+      return await (rawQuery as (...a: unknown[]) => Promise<unknown>)(...args);
+    } catch (err) {
+      if (isTransientDbError(err)) {
+        return await (rawQuery as (...a: unknown[]) => Promise<unknown>)(...args);
+      }
+      throw err;
+    }
+  }) as Pool["query"];
+
+  pool.execute = (async (...args: Parameters<Pool["execute"]>) => {
+    try {
+      return await (rawExecute as (...a: unknown[]) => Promise<unknown>)(...args);
+    } catch (err) {
+      if (isTransientDbError(err)) {
+        return await (rawExecute as (...a: unknown[]) => Promise<unknown>)(...args);
+      }
+      throw err;
+    }
+  }) as Pool["execute"];
+
+  return pool;
+}
+
 export function getPool(): Pool {
   if (!isDatabaseConfigured()) {
     throw new Error(
@@ -56,28 +98,38 @@ export function getPool(): Pool {
   }
 
   if (!globalThis.__keralaBitesPool) {
+    const commonOpts = {
+      waitForConnections: true,
+      connectionLimit: 10,
+      maxIdle: 3,
+      idleTimeout: 30000,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
+      queueLimit: 0,
+    };
+
     if (process.env.DATABASE_URL?.trim()) {
       const ssl = resolveSslOptions(process.env.DATABASE_URL);
-      globalThis.__keralaBitesPool = mysql.createPool({
-        uri: process.env.DATABASE_URL,
-        ...(ssl ? { ssl } : {}),
-        waitForConnections: true,
-        connectionLimit: 10,
-        queueLimit: 0,
-      });
+      globalThis.__keralaBitesPool = attachRetryOnReset(
+        mysql.createPool({
+          uri: process.env.DATABASE_URL,
+          ...(ssl ? { ssl } : {}),
+          ...commonOpts,
+        }),
+      );
     } else {
       const ssl = resolveSslOptions(process.env.MYSQL_HOST);
-      globalThis.__keralaBitesPool = mysql.createPool({
-        host: process.env.MYSQL_HOST,
-        port: Number(process.env.MYSQL_PORT || "3306"),
-        user: process.env.MYSQL_USER,
-        password: process.env.MYSQL_PASSWORD || "",
-        database: process.env.MYSQL_DATABASE,
-        ...(ssl ? { ssl } : {}),
-        waitForConnections: true,
-        connectionLimit: 10,
-        queueLimit: 0,
-      });
+      globalThis.__keralaBitesPool = attachRetryOnReset(
+        mysql.createPool({
+          host: process.env.MYSQL_HOST,
+          port: Number(process.env.MYSQL_PORT || "3306"),
+          user: process.env.MYSQL_USER,
+          password: process.env.MYSQL_PASSWORD || "",
+          database: process.env.MYSQL_DATABASE,
+          ...(ssl ? { ssl } : {}),
+          ...commonOpts,
+        }),
+      );
     }
   }
 
