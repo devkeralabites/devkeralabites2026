@@ -42,18 +42,19 @@ export function NewsletterSection({
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
+
     if (reducedMotion) {
-      setTypedCount(fullTitle.length);
-      return;
+      const id = window.setTimeout(() => setTypedCount(fullTitle.length), 0);
+      return () => window.clearTimeout(id);
     }
 
     if (!inView) {
-      setTypedCount(0);
-      return;
+      const id = window.setTimeout(() => setTypedCount(0), 0);
+      return () => window.clearTimeout(id);
     }
 
-    setTypedCount(0);
     let current = 0;
+    const resetId = window.setTimeout(() => setTypedCount(0), 0);
     const timer = window.setInterval(() => {
       current += 1;
       setTypedCount(current);
@@ -62,7 +63,10 @@ export function NewsletterSection({
       }
     }, 65);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearTimeout(resetId);
+      window.clearInterval(timer);
+    };
   }, [inView, fullTitle]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {

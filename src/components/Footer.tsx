@@ -4,7 +4,6 @@ import { SnackImage } from "./SnackImage";
 
 export function Footer({
   brand,
-  footerLogo,
 }: {
   brand?: SiteContentItem;
   footerLogo?: SiteContentItem;

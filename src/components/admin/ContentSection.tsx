@@ -196,10 +196,9 @@ export function ContentSection({
   );
 
   const openAddModal = (section: string, nextOrder: number) => {
-    const autoKey = `${section}_${Date.now()}`;
     setEditing({
       section,
-      contentKey: autoKey,
+      contentKey: "",
       title: "",
       subtitle: "",
       body: "",
@@ -215,9 +214,10 @@ export function ContentSection({
     if (!editing) return;
     setModalUploading(true);
     try {
+      const key = editing.contentKey || `${editing.section}_${Date.now()}`;
       const form = new FormData();
       form.append("file", file);
-      form.append("publicId", editing.contentKey);
+      form.append("publicId", key);
       const res = await fetch("/api/admin/upload", {
         method: "POST",
         body: form,
@@ -241,13 +241,15 @@ export function ContentSection({
     if (!editing) return;
     setSaving(true);
     try {
+      const contentKey =
+        editing.contentKey || `${editing.section}_${Date.now()}`;
       const res = await fetch("/api/admin/content", {
         method: editing.id ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editing.id,
           section: editing.section,
-          contentKey: editing.contentKey,
+          contentKey,
           title: editing.title || null,
           subtitle: editing.subtitle || null,
           body: editing.body || null,
