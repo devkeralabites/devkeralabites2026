@@ -69,17 +69,16 @@ export function SnackImage({
   eager = false,
 }: SnackImageProps) {
   const src = resolveImageUrl(image);
-  const [failed, setFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  useEffect(() => {
-    setFailed(false);
-  }, [image]);
+  const failed = Boolean(src) && failedSrc === src;
 
   useEffect(() => {
     const img = imgRef.current;
-    if (img && img.complete && img.naturalWidth === 0) {
-      setFailed(true);
+    if (src && img && img.complete && img.naturalWidth === 0) {
+      const id = window.setTimeout(() => setFailedSrc(src), 0);
+      return () => window.clearTimeout(id);
     }
   }, [src]);
 
@@ -94,7 +93,7 @@ export function SnackImage({
       alt={alt}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
-      onError={() => setFailed(true)}
+      onError={() => setFailedSrc(src)}
       className={className}
     />
   );

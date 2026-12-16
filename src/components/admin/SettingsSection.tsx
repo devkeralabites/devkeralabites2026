@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import type { AdminSettingRecord } from "@/lib/admin-db";
 import { SettingsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
@@ -36,16 +36,17 @@ export function SettingsSection({
   onChange,
   notify,
 }: SettingsSectionProps) {
-  const [values, setValues] = useState<Record<string, string>>({});
+  const [draftValues, setDraftValues] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
 
-  useEffect(() => {
+  const values = useMemo(() => {
     const map: Record<string, string> = {};
     for (const item of settings) {
-      map[item.settingKey] = item.settingValue;
+      map[item.settingKey] =
+        draftValues[item.settingKey] ?? item.settingValue;
     }
-    setValues(map);
-  }, [settings]);
+    return map;
+  }, [settings, draftValues]);
 
   const grouped = useMemo(() => {
     const groups: Record<string, AdminSettingRecord[]> = {};
@@ -78,6 +79,7 @@ export function SettingsSection({
       if (!res.ok || !data.settings) {
         notify("error", data.error || "Could not save settings.");
       } else {
+        setDraftValues({});
         onChange(data.settings);
         notify("success", "Settings saved to MySQL.");
       }
@@ -117,7 +119,7 @@ export function SettingsSection({
                               : "true"
                           }
                           onChange={(e) =>
-                            setValues((prev) => ({
+                            setDraftValues((prev) => ({
                               ...prev,
                               [item.settingKey]: e.target.value,
                             }))
@@ -130,7 +132,7 @@ export function SettingsSection({
                         <AdminInput
                           value={val}
                           onChange={(e) =>
-                            setValues((prev) => ({
+                            setDraftValues((prev) => ({
                               ...prev,
                               [item.settingKey]: e.target.value,
                             }))

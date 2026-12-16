@@ -19,13 +19,15 @@ function AnimatedLetters({
   startOffset?: number;
 }) {
   const words = text.split(" ");
-  let offset = startOffset;
+  const wordStarts = words.reduce<number[]>((acc, _word, idx) => {
+    acc.push(idx === 0 ? startOffset : acc[idx - 1] + words[idx - 1].length + 1);
+    return acc;
+  }, []);
 
   return (
     <>
       {words.map((word, wordIdx) => {
-        const wordStart = offset;
-        offset += word.length + 1;
+        const wordStart = wordStarts[wordIdx] ?? startOffset;
         return (
           <span
             key={`${word}-${wordIdx}`}

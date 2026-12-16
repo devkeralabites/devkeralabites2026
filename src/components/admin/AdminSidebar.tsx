@@ -18,7 +18,6 @@ type AdminSidebarProps = {
 export function AdminSidebar({
   activeSection,
   brandName,
-  adminEmail,
   counts,
   mobileOpen,
   onSelect,

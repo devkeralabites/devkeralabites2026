@@ -9,13 +9,15 @@ import { SnackImage } from "./SnackImage";
 /** Animates heading text letter-by-letter from left into place without breaking words. */
 function AnimatedHeroTitle({ text }: { text: string }) {
   const words = text.split(" ");
-  let charOffset = 0;
+  const wordStarts = words.reduce<number[]>((acc, _word, idx) => {
+    acc.push(idx === 0 ? 0 : acc[idx - 1] + words[idx - 1].length + 1);
+    return acc;
+  }, []);
 
   return (
     <>
       {words.map((word, wordIdx) => {
-        const startOffset = charOffset;
-        charOffset += word.length + 1;
+        const startOffset = wordStarts[wordIdx] ?? 0;
         return (
           <span
             key={`${word}-${wordIdx}`}
