@@ -1,4 +1,21 @@
-export type IconName = "bag" | "menu" | "close" | "arrow" | "minus" | "plus";
+import {
+  ArrowRight,
+  Menu,
+  Minus,
+  Plus,
+  ShoppingBag,
+  ShoppingCart,
+  X,
+} from "lucide-react";
+
+export type IconName =
+  | "bag"
+  | "cart"
+  | "menu"
+  | "close"
+  | "arrow"
+  | "minus"
+  | "plus";
 
 type IconProps = {
   name: IconName;
@@ -6,18 +23,25 @@ type IconProps = {
   className?: string;
 };
 
-/** Renders an exported SVG icon from /public/icons/ with crisp dimensions. */
-export function Icon({ name, size = 22, className = "" }: IconProps) {
+const ICON_MAP = {
+  bag: ShoppingBag,
+  cart: ShoppingCart,
+  menu: Menu,
+  close: X,
+  arrow: ArrowRight,
+  minus: Minus,
+  plus: Plus,
+} as const;
+
+/** Renders a crisp Lucide React icon. */
+export function Icon({ name, size = 20, className = "" }: IconProps) {
+  const Component = ICON_MAP[name];
   return (
-    <img
-      src={`/icons/${name}.svg`}
-      alt=""
-      width={size}
-      height={size}
+    <Component
+      size={size}
+      strokeWidth={2}
       aria-hidden="true"
-      className={`shrink-0 transition-[filter] duration-200 ${className}`}
-      style={{ width: size, height: size }}
+      className={`shrink-0 ${className}`}
     />
   );
 }
-

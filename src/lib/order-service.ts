@@ -11,7 +11,6 @@ export type CheckoutPayload = {
   state: string;
   pincode: string;
   notes?: string;
-  promoCode?: string | null;
   items: Array<{ productId: number; quantity: number }>;
 };
 
@@ -37,7 +36,6 @@ export function validateCheckoutPayload(
   const state = String(raw.state ?? "").trim();
   const pincode = String(raw.pincode ?? "").trim();
   const notes = raw.notes ? String(raw.notes).trim() : "";
-  const promoCode = raw.promoCode ? String(raw.promoCode).trim() : null;
   const rawItems = Array.isArray(raw.items) ? raw.items : [];
 
   if (customerName.length < 2) {
@@ -88,7 +86,6 @@ export function validateCheckoutPayload(
       state,
       pincode,
       notes,
-      promoCode,
       items,
     },
   };
@@ -134,7 +131,6 @@ export async function buildAuthoritativeOrder(
       unitPriceInr: item.unitPriceInr,
       quantity: item.quantity,
     })),
-    payload.promoCode,
   );
 
   const record: NewOrderRecord = {
@@ -147,7 +143,7 @@ export async function buildAuthoritativeOrder(
     state: payload.state,
     pincode: payload.pincode,
     notes: payload.notes,
-    promoCode: totals.appliedPromo,
+    promoCode: null,
     subtotalInr: totals.subtotalInr,
     shippingInr: totals.shippingInr,
     discountInr: totals.discountInr,

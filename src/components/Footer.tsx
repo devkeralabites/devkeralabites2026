@@ -1,20 +1,27 @@
 import Link from "next/link";
+import type { SiteContentItem } from "@/lib/db";
 import { SnackImage } from "./SnackImage";
 
-export function Footer() {
+export function Footer({
+  brand,
+  footerLogo,
+}: {
+  brand?: SiteContentItem;
+  footerLogo?: SiteContentItem;
+}) {
   const year = new Date().getFullYear();
 
   return (
     <footer className="bg-ink px-5 pt-[70px] pb-[25px] text-white md:px-[5%]">
       <div className="grid grid-cols-2 gap-10 pb-[70px] md:grid-cols-[2fr_repeat(3,1fr)]">
         <Link
-          className="col-span-2 mb-[25px] inline-flex min-h-11 items-center justify-self-start bg-paper px-3.5 py-2.5 md:col-span-1 md:mb-0"
+          className="col-span-2 mb-[25px] inline-flex min-h-11 items-center justify-self-start md:col-span-1 md:mb-0"
           href="/"
-          aria-label="Kerala Bites home"
+          aria-label={brand?.title || "Home"}
         >
           <SnackImage
-            image="logo"
-            alt="Kerala Bites"
+            image="/logo/Kerala%20Bites%20Friends%E2%80%99%20Food%20Logo.png"
+            alt={brand?.title || "Brand logo"}
             className="h-auto w-36 object-contain sm:w-44"
           />
         </Link>
@@ -71,12 +78,14 @@ export function Footer() {
           <h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-footer-heading">
             Say hey
           </h4>
-          <a
-            className="transition-opacity duration-200 hover:opacity-58"
-            href="tel:+919995799177"
-          >
-            +91 99957 99177
-          </a>
+          {brand?.ctaLabel && brand?.ctaHref && (
+            <a
+              className="transition-opacity duration-200 hover:opacity-58"
+              href={brand.ctaHref}
+            >
+              {brand.ctaLabel}
+            </a>
+          )}
           <Link className="transition-opacity duration-200 hover:opacity-58" href="/contact">
             Contact &amp; bulk orders
           </Link>
@@ -86,9 +95,12 @@ export function Footer() {
         </div>
       </div>
 
-      <div className="flex flex-col justify-between gap-2 border-t border-white/20 pt-[22px] text-[10px] uppercase tracking-[0.07em] text-white/55 md:flex-row">
-        <span>© {year} Kerala Bites · The Friends’ Food Company</span>
-        <span>Chathannoor, Kollam, Kerala · Razorpay Secured</span>
+      <div className="flex flex-col items-center justify-between gap-2 border-t border-white/20 pt-[22px] text-center text-[10px] uppercase tracking-[0.07em] text-white/55 md:flex-row md:text-left">
+        <span>
+          © {year} {brand?.title}
+          {brand?.subtitle ? ` · ${brand.subtitle}` : ""}
+        </span>
+        {brand?.body && <span>{brand.body}</span>}
       </div>
     </footer>
   );

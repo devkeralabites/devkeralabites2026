@@ -22,10 +22,6 @@ export default function TermsPage() {
             Razorpay signature verification or Cash on Delivery confirmation.
           </p>
           <p>
-            Promo codes (such as CRUNCH10 and KERALA50) apply according to the
-            minimum cart subtotal and cannot be stacked on the same order.
-          </p>
-          <p>
             Operated by Kerala Bites (The Friends’ Food Company), Chathannoor,
             Kollam, Kerala.
           </p>

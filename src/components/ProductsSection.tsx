@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { Product } from "@/data/products";
 import { Icon } from "./Icon";
 import { ProductCard } from "./ProductCard";
@@ -15,7 +16,7 @@ type ProductsSectionProps = {
   actionHref?: string;
   items: Product[];
   jars?: boolean;
-  surface?: "cream" | "paper";
+  surface?: "cream" | "paper" | "white";
   onAdd: (product: Product) => void;
 };
 
@@ -32,10 +33,38 @@ export function ProductsSection({
   surface = "cream",
   onAdd,
 }: ProductsSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [visitKey, setVisitKey] = useState(0);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        if (entry.isIntersecting) {
+          setInView(true);
+          setVisitKey((prev) => prev + 1);
+        } else {
+          setInView(false);
+        }
+      },
+      { threshold: 0.08 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const sectionBg =
     surface === "paper"
-      ? "border-t border-[rgba(21,59,39,0.22)] bg-paper"
-      : "bg-cream";
+      ? "bg-paper"
+      : surface === "white"
+        ? "bg-white"
+        : "bg-cream";
 
   const gridClass = jars
     ? "grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-x-[18px] xl:grid-cols-4"
@@ -43,11 +72,18 @@ export function ProductsSection({
 
   return (
     <section
+      ref={sectionRef}
       id={id}
+      data-no-reveal="true"
       aria-labelledby={headingId}
       className={`px-5 py-[75px] md:px-[5%] md:py-[110px] ${sectionBg}`}
     >
-      <div className="mb-[45px] flex items-start justify-between md:items-end">
+      <div
+        key={`header-${visitKey}`}
+        className={`mb-[45px] flex items-start justify-between md:items-end ${
+          inView ? "hero-slide-left" : "opacity-0"
+        }`}
+      >
         <div>
           <p className="mb-[18px] text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
             {eyebrow}
@@ -76,13 +112,18 @@ export function ProductsSection({
       </div>
 
       <div className={gridClass}>
-        {items.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            jars={jars}
-            onAdd={onAdd}
-          />
+        {items.map((product, index) => (
+          <div
+            key={`${product.id}-${visitKey}`}
+            className={inView ? "product-card-in flex flex-col" : "flex flex-col opacity-0"}
+            style={
+              inView
+                ? { animationDelay: `${Math.min(index, 7) * 85}ms` }
+                : undefined
+            }
+          >
+            <ProductCard product={product} jars={jars} onAdd={onAdd} />
+          </div>
         ))}
       </div>
     </section>

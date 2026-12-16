@@ -1,17 +1,7 @@
-const MARQUEE_ITEMS = [
-  "Ridiculously crunchy",
-  "Real ingredients",
-  "Big bold flavors",
-  "Good vibes only",
-];
+export function MarqueeBanner({ items }: { items: string[] }) {
+  if (items.length === 0) return null;
 
-export function MarqueeBanner() {
-  const repeated = [
-    ...MARQUEE_ITEMS,
-    ...MARQUEE_ITEMS,
-    ...MARQUEE_ITEMS,
-    ...MARQUEE_ITEMS,
-  ];
+  const repeated = [...items, ...items, ...items, ...items];
 
   return (
     <div
@@ -20,7 +10,10 @@ export function MarqueeBanner() {
     >
       <div className="marquee-track font-display text-[17px] font-extrabold uppercase tracking-[0.08em] text-ink">
         {repeated.map((label, index) => (
-          <span key={`${label}-${index}`} className="inline-flex items-center gap-[38px]">
+          <span
+            key={`${label}-${index}`}
+            className="inline-flex items-center gap-[38px]"
+          >
             <span>{label}</span>
             <b className="text-green" aria-hidden="true">
               ✦
@@ -31,4 +24,3 @@ export function MarqueeBanner() {
     </div>
   );
 }
-

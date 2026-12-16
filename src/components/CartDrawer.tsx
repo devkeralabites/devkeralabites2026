@@ -37,14 +37,11 @@ export function CartDrawer({
 
   const remainingForFreeShipping = Math.max(
     0,
-    FREE_SHIPPING_THRESHOLD_INR - (totals.subtotalInr - totals.discountInr),
+    FREE_SHIPPING_THRESHOLD_INR - totals.subtotalInr,
   );
   const shippingProgress = Math.min(
     100,
-    Math.round(
-      ((totals.subtotalInr - totals.discountInr) / FREE_SHIPPING_THRESHOLD_INR) *
-        100,
-    ),
+    Math.round((totals.subtotalInr / FREE_SHIPPING_THRESHOLD_INR) * 100),
   );
 
   return (
@@ -168,7 +165,7 @@ export function CartDrawer({
                 <span>Subtotal</span>
                 <strong>{formatRupees(totals.subtotalInr)}</strong>
               </div>
-              <div className="mt-1 flex justify-between text-xs text-muted">
+              <div className="mt-1 mb-4 flex justify-between text-xs text-muted">
                 <span>Shipping</span>
                 <span>
                   {totals.shippingInr === 0
@@ -176,10 +173,6 @@ export function CartDrawer({
                     : formatRupees(totals.shippingInr)}
                 </span>
               </div>
-              <p className="mt-3 mb-4 text-xs text-muted">
-                Use code <strong className="text-ink">CRUNCH10</strong> at
-                checkout for 10% off.
-              </p>
               <div className="flex flex-col gap-2.5">
                 <Link
                   href="/checkout"
@@ -194,7 +187,7 @@ export function CartDrawer({
                   onClick={onClose}
                   className="inline-flex min-h-11 w-full items-center justify-center border border-ink bg-transparent px-4 text-xs font-extrabold uppercase tracking-[0.08em] text-ink transition-colors duration-200 hover:bg-cream"
                 >
-                  View full bag &amp; promo codes
+                  View full bag
                 </Link>
               </div>
             </div>
