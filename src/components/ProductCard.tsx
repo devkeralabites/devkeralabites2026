@@ -17,7 +17,7 @@ export function ProductCard({
   onAdd,
 }: ProductCardProps) {
   return (
-    <article className="group flex min-w-0 flex-col">
+    <article className="group flex h-full min-w-0 flex-col">
       <Link
         href={`/product/${product.slug}`}
         className={`relative grid w-full place-items-center overflow-hidden ${
@@ -39,7 +39,7 @@ export function ProductCard({
       </Link>
 
       <div
-        className={`flex flex-col justify-between gap-1 px-0 pt-3 pb-2.5 md:flex-row md:gap-2 md:px-0.5 md:pt-[18px] md:pb-3 ${
+        className={`flex flex-1 flex-col justify-between gap-1 px-0 pt-3 pb-2.5 md:flex-row md:gap-2 md:px-0.5 md:pt-[18px] md:pb-3 ${
           jars ? "flex-wrap" : ""
         }`}
       >
