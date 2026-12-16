@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCart } from "@/context/CartContext";
-import type { Product, ProductCategory, SpiceLevel } from "@/data/products";
+import type { Product, ProductCategory } from "@/data/products";
 import { ProductCard } from "./ProductCard";
 
 type ShopCatalogClientProps = {
@@ -17,15 +17,13 @@ const CATEGORY_TABS: Array<{ key: "all" | ProductCategory; label: string }> = [
   { key: "sweets", label: "Traditional sweets" },
 ];
 
-const SPICE_TABS: Array<{ key: "all" | SpiceLevel; label: string }> = [
-  { key: "all", label: "All flavors" },
-  { key: "mild", label: "Classic & Mild" },
-  { key: "medium", label: "Pepper & Tangy" },
-  { key: "fiery", label: "Fiery Kanthari" },
-  { key: "sweet", label: "Sweet & Jaggery" },
-];
-
 type SortOrder = "featured" | "price-asc" | "price-desc";
+
+const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
+  { value: "featured", label: "Sort: Featured" },
+  { value: "price-asc", label: "Price: Low to High" },
+  { value: "price-desc", label: "Price: High to Low" },
+];
 
 export function ShopCatalogClient({
   products,
@@ -43,23 +41,49 @@ export function ShopCatalogClient({
   const [category, setCategory] = useState<"all" | ProductCategory>(
     validInitialCategory,
   );
-  const [spice, setSpice] = useState<"all" | SpiceLevel>("all");
-  const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortOrder>("featured");
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+  const sortRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!filterOpen && !sortOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (filterRef.current && !filterRef.current.contains(target)) {
+        setFilterOpen(false);
+      }
+      if (sortRef.current && !sortRef.current.contains(target)) {
+        setSortOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setFilterOpen(false);
+        setSortOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filterOpen, sortOpen]);
+
+  const activeCategoryLabel =
+    category === "all"
+      ? "Filter"
+      : (CATEGORY_TABS.find((tab) => tab.key === category)?.label ?? "Filter");
+
+  const activeSortLabel =
+    SORT_OPTIONS.find((option) => option.value === sort)?.label ??
+    "Sort: Featured";
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
     const list = products.filter((item) => {
       if (category !== "all" && item.category !== category) return false;
-      if (spice !== "all" && item.spiceLevel !== spice) return false;
-      if (
-        q &&
-        !`${item.name} ${item.subtitle} ${item.ingredients}`
-          .toLowerCase()
-          .includes(q)
-      ) {
-        return false;
-      }
       return true;
     });
 
@@ -70,13 +94,13 @@ export function ShopCatalogClient({
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [products, category, spice, query, sort]);
+  }, [products, category, sort]);
 
   return (
-    <div className="px-5 py-12 md:px-[5%] md:py-16">
-      <div className="mb-10 flex flex-col gap-6 border-b border-[rgba(21,59,39,0.22)] pb-8">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap gap-2">
+    <div className="overflow-x-hidden px-5 py-12 md:px-[5%] md:py-16">
+      <div className="mb-6 flex flex-col gap-6 sm:mb-10 sm:border-b sm:border-[rgba(21,59,39,0.22)] sm:pb-8">
+        <div className="grid grid-cols-2 items-center gap-2.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-4">
+          <div className="hidden sm:flex sm:flex-wrap sm:gap-2">
             {CATEGORY_TABS.map((tab) => {
               const active = category === tab.key;
               return (
@@ -96,70 +120,193 @@ export function ShopCatalogClient({
             })}
           </div>
 
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-            <label className="sr-only" htmlFor="shop-search">
-              Search snacks
-            </label>
-            <input
-              id="shop-search"
-              type="search"
-              placeholder="Search chips, kanthari, sesame..."
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              className="min-h-11 border border-ink bg-paper px-3.5 text-sm text-ink outline-none placeholder:text-muted focus:border-green sm:w-64"
-            />
-            <label className="sr-only" htmlFor="shop-sort">
-              Sort snacks
-            </label>
-            <select
-              id="shop-sort"
-              value={sort}
-              onChange={(event) => setSort(event.target.value as SortOrder)}
-              className="min-h-11 border border-ink bg-paper px-3 text-xs font-bold uppercase tracking-[0.06em] text-ink outline-none"
+          <div ref={filterRef} className="relative w-full sm:hidden">
+            <button
+              type="button"
+              id="shop-filter"
+              aria-haspopup="listbox"
+              aria-expanded={filterOpen}
+              onClick={() => {
+                setFilterOpen((prev) => !prev);
+                setSortOpen(false);
+              }}
+              className={`flex min-h-11 w-full items-center justify-between gap-2 border border-ink bg-paper px-3 py-2.5 text-xs font-extrabold uppercase tracking-[0.06em] text-ink transition-all duration-200 hover:bg-yellow ${
+                filterOpen ? "shadow-[3px_3px_0_var(--ink)]" : ""
+              }`}
             >
-              <option value="featured">Sort: Featured</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="mr-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">
-            Flavor profile:
-          </span>
-          {SPICE_TABS.map((tab) => {
-            const active = spice === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setSpice(tab.key)}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.07em] transition-colors ${
-                  active
-                    ? "border-ink bg-ink text-white"
-                    : "border-[rgba(21,59,39,0.28)] bg-transparent text-ink hover:border-ink"
+              <span className="flex min-w-0 items-center gap-2">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  className="h-3.5 w-3.5 shrink-0"
+                >
+                  <path
+                    d="M3 5H17M6 10H14M9 15H11"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="square"
+                  />
+                </svg>
+                <span className="truncate">{activeCategoryLabel}</span>
+              </span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                  filterOpen ? "rotate-180" : ""
                 }`}
               >
-                {tab.label}
-              </button>
-            );
-          })}
-          <span className="ml-auto text-xs font-bold uppercase tracking-[0.08em] text-muted">
-            {filtered.length} {filtered.length === 1 ? "snack" : "snacks"}
-          </span>
+                <path
+                  d="M5 7.5L10 12.5L15 7.5"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="square"
+                />
+              </svg>
+            </button>
+
+            {filterOpen && (
+              <ul
+                role="listbox"
+                aria-labelledby="shop-filter"
+                className="absolute left-0 top-[calc(100%+6px)] z-20 w-full min-w-[200px] border border-ink bg-paper py-1 shadow-[4px_4px_0_var(--ink)]"
+              >
+                {CATEGORY_TABS.map((tab) => {
+                  const selected = category === tab.key;
+                  return (
+                    <li key={tab.key} role="option" aria-selected={selected}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCategory(tab.key);
+                          setFilterOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-extrabold uppercase tracking-[0.08em] transition-colors duration-150 ${
+                          selected
+                            ? "bg-green text-white"
+                            : "text-ink hover:bg-yellow"
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        {selected && (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            className="h-3.5 w-3.5 shrink-0"
+                          >
+                            <path
+                              d="M4.5 10.5L8.2 14.2L15.5 6.8"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="square"
+                            />
+                          </svg>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <div ref={sortRef} className="relative w-full sm:w-56">
+            <button
+              type="button"
+              id="shop-sort"
+              aria-haspopup="listbox"
+              aria-expanded={sortOpen}
+              onClick={() => {
+                setSortOpen((prev) => !prev);
+                setFilterOpen(false);
+              }}
+              className={`flex min-h-11 w-full items-center justify-between gap-2 border border-ink bg-paper px-3 py-2.5 text-xs font-extrabold uppercase tracking-[0.06em] text-ink transition-all duration-200 hover:bg-yellow sm:gap-3 sm:px-4 sm:tracking-[0.08em] ${
+                sortOpen ? "shadow-[3px_3px_0_var(--ink)]" : ""
+              }`}
+            >
+              <span className="truncate">{activeSortLabel}</span>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                fill="none"
+                className={`h-4 w-4 shrink-0 transition-transform duration-200 ${
+                  sortOpen ? "rotate-180" : ""
+                }`}
+              >
+                <path
+                  d="M5 7.5L10 12.5L15 7.5"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="square"
+                />
+              </svg>
+            </button>
+
+            {sortOpen && (
+              <ul
+                role="listbox"
+                aria-labelledby="shop-sort"
+                className="absolute right-0 top-[calc(100%+6px)] z-20 w-full border border-ink bg-paper py-1 shadow-[4px_4px_0_var(--ink)]"
+              >
+                {SORT_OPTIONS.map((option) => {
+                  const selected = sort === option.value;
+                  return (
+                    <li key={option.value} role="option" aria-selected={selected}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSort(option.value);
+                          setSortOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-extrabold uppercase tracking-[0.08em] transition-colors duration-150 ${
+                          selected
+                            ? "bg-green text-white"
+                            : "text-ink hover:bg-yellow"
+                        }`}
+                      >
+                        <span>{option.label}</span>
+                        {selected && (
+                          <svg
+                            aria-hidden="true"
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            className="h-3.5 w-3.5 shrink-0"
+                          >
+                            <path
+                              d="M4.5 10.5L8.2 14.2L15.5 6.8"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="square"
+                            />
+                          </svg>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
       </div>
 
       {filtered.length > 0 ? (
         <div className="grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-x-[18px] md:gap-y-10 xl:grid-cols-4">
-          {filtered.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              jars={product.category === "jars"}
-              onAdd={(item) => addToCart(item, 1, true)}
-            />
+          {filtered.map((product, idx) => (
+            <div
+              key={`${category}-${sort}-${product.id}`}
+              className="shop-card-rtl"
+              style={{ animationDelay: `${Math.min(idx, 12) * 75}ms` }}
+            >
+              <ProductCard
+                product={product}
+                jars={product.category === "jars"}
+                onAdd={(item) => addToCart(item, 1, true)}
+              />
+            </div>
           ))}
         </div>
       ) : (
@@ -168,14 +315,12 @@ export function ShopCatalogClient({
             No snacks match that filter.
           </h2>
           <p className="mt-2 text-sm text-muted">
-            Try clearing your search or switching flavor categories.
+            Try switching snack categories.
           </p>
           <button
             type="button"
             onClick={() => {
               setCategory("all");
-              setSpice("all");
-              setQuery("");
             }}
             className="mt-6 inline-flex min-h-12 items-center bg-green px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[4px_4px_0_var(--ink)]"
           >

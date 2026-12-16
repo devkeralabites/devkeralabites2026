@@ -1,13 +1,69 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import type { SiteContentItem } from "@/lib/db";
 import { Icon } from "./Icon";
 
-export function NewsletterSection() {
+export function NewsletterSection({
+  content,
+}: {
+  content?: SiteContentItem;
+}) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [inView, setInView] = useState(false);
+  const [typedCount, setTypedCount] = useState(0);
   const [email, setEmail] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const fullTitle = content?.title ?? "";
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          setInView(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.25 },
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!fullTitle) return;
+
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reducedMotion) {
+      setTypedCount(fullTitle.length);
+      return;
+    }
+
+    if (!inView) {
+      setTypedCount(0);
+      return;
+    }
+
+    setTypedCount(0);
+    let current = 0;
+    const timer = window.setInterval(() => {
+      current += 1;
+      setTypedCount(current);
+      if (current >= fullTitle.length) {
+        window.clearInterval(timer);
+      }
+    }, 65);
+
+    return () => window.clearInterval(timer);
+  }, [inView, fullTitle]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -38,18 +94,48 @@ export function NewsletterSection() {
   };
 
   return (
-    <section className="grid grid-cols-1 items-end gap-[35px] bg-yellow px-5 py-[75px] md:grid-cols-2 md:gap-[8%] md:px-[5%]">
+    <section
+      ref={sectionRef}
+      data-no-reveal="true"
+      className="grid grid-cols-1 items-end gap-[35px] overflow-x-hidden bg-yellow px-5 py-[75px] md:grid-cols-2 md:gap-[8%] md:px-[5%]"
+    >
       <div>
-        <p className="mb-[18px] text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
-          Join the snack pack
-        </p>
-        <h2 className="font-display text-[clamp(52px,6vw,84px)] font-black uppercase leading-[0.91] tracking-[-0.045em] text-ink">
-          Get the good stuff.
-        </h2>
-        <p className="mt-[18px] text-sm text-ink">
-          Fresh drops, hot deals, and crunchy news. No spam—unless it’s a new
-          flavor.
-        </p>
+        {content?.subtitle && (
+          <p
+            style={{ transitionDelay: inView ? "0ms" : "0ms" }}
+            className={`mb-[18px] text-[11px] font-extrabold uppercase tracking-[0.18em] text-green transition-all duration-600 ease-out ${
+              inView
+                ? "translate-x-0 opacity-100"
+                : "-translate-x-4 opacity-0"
+            }`}
+          >
+            {content.subtitle}
+          </p>
+        )}
+        {fullTitle && (
+          <h2
+            aria-label={fullTitle}
+            className="relative font-display text-[clamp(52px,6vw,84px)] font-black uppercase leading-[0.91] tracking-[-0.045em] text-ink"
+          >
+            <span className="invisible select-none" aria-hidden="true">
+              {fullTitle}
+            </span>
+            <span className="absolute inset-0" aria-hidden="true">
+              {fullTitle.slice(0, typedCount)}
+              <span className="ml-1 inline-block h-[0.82em] w-[4px] animate-pulse bg-ink align-baseline" />
+            </span>
+          </h2>
+        )}
+        {content?.body && (
+          <p
+            style={{ transitionDelay: inView ? "320ms" : "0ms" }}
+            className={`mt-[18px] text-sm text-ink transition-all duration-700 ease-out ${
+              inView ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"
+            }`}
+          >
+            {content.body}
+          </p>
+        )}
       </div>
 
       {statusMessage ? (
@@ -60,7 +146,14 @@ export function NewsletterSection() {
           {statusMessage}
         </div>
       ) : (
-        <div>
+        <div
+          style={{ transitionDelay: inView ? "460ms" : "0ms" }}
+          className={`transition-all duration-700 ease-out ${
+            inView
+              ? "translate-x-0 opacity-100"
+              : "translate-x-8 opacity-0"
+          }`}
+        >
           <form
             onSubmit={handleSubmit}
             className="flex border-b-2 border-ink"

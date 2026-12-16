@@ -4,7 +4,6 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "predev": "node -e \"import('node:fs').then(m=>m.rmSync('.next',{recursive:true,force:true}))\"",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -12,6 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "lucide-react": "^1.90.0",
     "mysql2": "^3.26.1",
     "next": "^15.3.0",
     "razorpay": "^2.9.8",

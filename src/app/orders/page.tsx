@@ -132,7 +132,6 @@ function OrdersContent() {
               required
               value={orderNumber}
               onChange={(e) => setOrderNumber(e.target.value)}
-              placeholder="KB-261208-XXXXXX"
               className="min-h-12 w-full border border-ink bg-cream px-3 text-sm font-bold uppercase text-ink outline-none focus:border-green"
             />
           </div>
@@ -149,7 +148,6 @@ function OrdersContent() {
               type="text"
               value={contact}
               onChange={(e) => setContact(e.target.value)}
-              placeholder="arjun@example.com"
               className="min-h-12 w-full border border-ink bg-cream px-3 text-sm text-ink outline-none focus:border-green"
             />
           </div>

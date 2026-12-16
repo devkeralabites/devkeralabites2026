@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import Script from "next/script";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Icon } from "@/components/Icon";
 import { SnackImage } from "@/components/SnackImage";
+import { useAuth } from "@/context/AuthContext";
 import { useCart } from "@/context/CartContext";
 import { formatRupees } from "@/data/products";
-import type { OrderWithItems } from "@/lib/db";
+import type { OrderWithItems, UserAddress } from "@/lib/db";
 
 declare global {
   interface Window {
@@ -63,17 +64,19 @@ const INDIAN_STATES = [
 
 export default function CheckoutPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const {
     cart,
     cartItems,
-    promoCode,
     totals,
-    applyPromoCode,
-    clearPromoCode,
     clearCart,
     saveLastOrder,
   } = useCart();
 
+  const [savedAddresses, setSavedAddresses] = useState<UserAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | null>(
+    null,
+  );
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -85,10 +88,44 @@ export default function CheckoutPage() {
   const [paymentMethod, setPaymentMethod] = useState<"razorpay" | "cod">(
     "razorpay",
   );
-  const [promoInput, setPromoInput] = useState(promoCode);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [razorpayLoaded, setRazorpayLoaded] = useState(false);
+
+  const applySavedAddress = (addr: UserAddress) => {
+    setSelectedAddressId(addr.id);
+    setCustomerName(addr.fullName);
+    setCustomerPhone(addr.phone);
+    setShippingAddress(addr.streetAddress);
+    setCity(addr.city);
+    setState(addr.state);
+    setPincode(addr.pincode);
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    setCustomerEmail((prev) => prev || user.email);
+    setCustomerName((prev) => prev || user.name);
+    if (user.phone) setCustomerPhone((prev) => prev || user.phone || "");
+
+    let active = true;
+    fetch("/api/account/addresses", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { addresses?: UserAddress[] } | null) => {
+        if (!active || !data?.addresses?.length) return;
+        setSavedAddresses(data.addresses);
+        const def =
+          data.addresses.find((a) => a.isDefault) ?? data.addresses[0];
+        if (def) {
+          applySavedAddress(def);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const lineItemsPayload = cartItems.map((product) => ({
     productId: product.id,
@@ -111,7 +148,7 @@ export default function CheckoutPage() {
     state,
     pincode,
     notes: notes || null,
-    promoCode: totals.appliedPromo,
+    promoCode: null,
     subtotalInr: totals.subtotalInr,
     shippingInr: totals.shippingInr,
     discountInr: totals.discountInr,
@@ -153,7 +190,6 @@ export default function CheckoutPage() {
       state,
       pincode,
       notes,
-      promoCode: totals.appliedPromo,
       items: lineItemsPayload,
     };
 
@@ -329,7 +365,7 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="bg-cream px-5 py-12 md:px-[5%] md:py-16">
+    <main className="bg-cream px-5 pt-12 pb-44 md:px-[5%] md:py-16">
       <Script
         src="https://checkout.razorpay.com/v1/checkout.js"
         strategy="afterInteractive"
@@ -347,6 +383,7 @@ export default function CheckoutPage() {
       </div>
 
       <form
+        id="checkout-form"
         onSubmit={handleCheckout}
         className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_420px]"
       >
@@ -355,6 +392,48 @@ export default function CheckoutPage() {
             <h2 className="mb-6 font-display text-3xl font-black uppercase text-ink">
               1. Delivery details
             </h2>
+
+            {savedAddresses.length > 0 && (
+              <div className="mb-6 border-b border-[rgba(21,59,39,0.18)] pb-5">
+                <p className="mb-2.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-green">
+                  Select a saved address
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressId === addr.id;
+                    return (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() => applySavedAddress(addr)}
+                        className={`border-2 p-3 text-left transition-all ${
+                          active
+                            ? "border-green bg-light-green shadow-[3px_3px_0_var(--ink)]"
+                            : "border-ink bg-cream hover:bg-yellow/35"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-[0.1em] text-green">
+                            {addr.label}
+                          </span>
+                          {addr.isDefault && (
+                            <span className="text-[9px] font-extrabold uppercase text-muted">
+                              Default
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-1 truncate text-xs font-bold text-ink">
+                          {addr.fullName}
+                        </p>
+                        <p className="truncate text-[11px] text-muted">
+                          {addr.streetAddress}, {addr.city} - {addr.pincode}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -370,8 +449,8 @@ export default function CheckoutPage() {
                   required
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="Arjun Nair"
-                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none focus:border-green"
+                  placeholder="Enter your full name"
+                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                 />
               </div>
 
@@ -388,8 +467,8 @@ export default function CheckoutPage() {
                   required
                   value={customerEmail}
                   onChange={(e) => setCustomerEmail(e.target.value)}
-                  placeholder="arjun@example.com"
-                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none focus:border-green"
+                  placeholder="Enter your email address"
+                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                 />
               </div>
 
@@ -406,8 +485,8 @@ export default function CheckoutPage() {
                   required
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
-                  placeholder="+91 98765 43210"
-                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none focus:border-green"
+                  placeholder="Enter your phone number"
+                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                 />
               </div>
 
@@ -424,8 +503,8 @@ export default function CheckoutPage() {
                   required
                   value={shippingAddress}
                   onChange={(e) => setShippingAddress(e.target.value)}
-                  placeholder="14 Palm Grove Road, Near Town Hall"
-                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none focus:border-green"
+                  placeholder="Enter your street address"
+                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                 />
               </div>
 
@@ -442,8 +521,8 @@ export default function CheckoutPage() {
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="Kochi"
-                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none focus:border-green"
+                  placeholder="Enter your city"
+                  className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                 />
               </div>
 
@@ -487,8 +566,8 @@ export default function CheckoutPage() {
                     onChange={(e) =>
                       setPincode(e.target.value.replace(/\D/g, ""))
                     }
-                    placeholder="691572"
-                    className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none focus:border-green"
+                    placeholder="Enter PIN code"
+                    className="min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                   />
                 </div>
               </div>
@@ -505,8 +584,8 @@ export default function CheckoutPage() {
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Landmark or gift message..."
-                  className="w-full border border-ink bg-cream p-3 text-sm text-ink outline-none focus:border-green"
+                  placeholder="Enter delivery notes"
+                  className="w-full border border-ink bg-cream p-3 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green"
                 />
               </div>
             </div>
@@ -580,7 +659,7 @@ export default function CheckoutPage() {
           </section>
         </div>
 
-        <aside className="h-fit border-2 border-ink bg-paper p-6 shadow-[7px_7px_0_var(--ink)]">
+        <aside className="h-fit border-2 border-ink bg-paper p-6 shadow-[7px_7px_0_var(--ink)] lg:sticky lg:top-[110px] lg:self-start">
           <h2 className="border-b border-[rgba(21,59,39,0.22)] pb-4 font-display text-3xl font-black uppercase text-ink">
             Order summary
           </h2>
@@ -619,60 +698,13 @@ export default function CheckoutPage() {
             })}
           </div>
 
-          <div className="mt-3 flex gap-2 border-t border-[rgba(21,59,39,0.22)] pt-4">
-            <input
-              type="text"
-              value={promoInput}
-              onChange={(e) => setPromoInput(e.target.value)}
-              placeholder="Promo (CRUNCH10)"
-              className="min-h-10 flex-1 border border-ink bg-cream px-3 text-xs font-bold uppercase text-ink outline-none"
-            />
-            {totals.appliedPromo ? (
-              <button
-                type="button"
-                onClick={() => {
-                  clearPromoCode();
-                  setPromoInput("");
-                }}
-                className="border border-ink bg-yellow px-3 text-xs font-extrabold uppercase text-ink"
-              >
-                Remove
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => applyPromoCode(promoInput)}
-                className="border border-ink bg-ink px-3 text-xs font-extrabold uppercase text-white"
-              >
-                Apply
-              </button>
-            )}
-          </div>
-          {totals.promoMessage && (
-            <p
-              className={`mt-2 text-xs font-bold ${
-                totals.appliedPromo ? "text-green" : "text-[#9a1b1b]"
-              }`}
-            >
-              {totals.promoMessage}
-            </p>
-          )}
-
-          <dl className="mt-5 space-y-2.5 border-t border-[rgba(21,59,39,0.22)] pt-4 text-sm">
+          <dl className="mt-4 space-y-2.5 border-t border-[rgba(21,59,39,0.22)] pt-4 text-sm">
             <div className="flex justify-between">
               <dt className="text-muted">Subtotal</dt>
               <dd className="font-bold text-ink">
                 {formatRupees(totals.subtotalInr)}
               </dd>
             </div>
-            {totals.discountInr > 0 && (
-              <div className="flex justify-between text-green">
-                <dt>Discount ({totals.appliedPromo})</dt>
-                <dd className="font-bold">
-                  -{formatRupees(totals.discountInr)}
-                </dd>
-              </div>
-            )}
             <div className="flex justify-between">
               <dt className="text-muted">Shipping</dt>
               <dd className="font-bold text-ink">
@@ -714,6 +746,35 @@ export default function CheckoutPage() {
           </p>
         </aside>
       </form>
+
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[rgba(21,59,39,0.22)] bg-white/95 px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] backdrop-blur-sm md:hidden">
+        <div className="mx-auto flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+              {paymentMethod === "razorpay"
+                ? "Total · Razorpay"
+                : "Total · Cash on Delivery"}
+            </p>
+            <p className="font-display text-2xl font-black leading-none text-ink md:text-3xl">
+              {formatRupees(totals.totalInr)}
+            </p>
+          </div>
+
+          <button
+            type="submit"
+            form="checkout-form"
+            disabled={submitting}
+            className="inline-flex min-h-12 shrink-0 items-center justify-center gap-3 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[4px_4px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[6px_6px_0_var(--ink)] disabled:opacity-60 md:min-h-14 md:px-8"
+          >
+            {submitting
+              ? "Processing..."
+              : paymentMethod === "razorpay"
+                ? "Pay now"
+                : "Place COD order"}
+            <Icon name="arrow" className="brightness-0 invert" />
+          </button>
+        </div>
+      </div>
     </main>
   );
 }
