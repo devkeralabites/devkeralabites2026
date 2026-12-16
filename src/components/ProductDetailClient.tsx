@@ -66,8 +66,8 @@ export function ProductDetailClient({
   return (
     <main className="bg-cream pb-28 md:pb-0">
       <section className="grid grid-cols-1 bg-paper md:grid-cols-2">
-        <div className="relative flex flex-col-reverse items-center justify-center gap-4 overflow-hidden px-4 pb-6 pt-4 md:min-h-[760px] md:flex-row md:items-start md:justify-center md:gap-4 md:px-8 md:py-10">
-          <div className="flex shrink-0 flex-row items-center justify-center gap-3 md:flex-col md:items-start md:justify-start">
+        <div className="relative flex flex-col-reverse items-center justify-center gap-4 overflow-hidden p-0 md:min-h-[760px] md:flex-row md:items-start md:justify-center md:gap-4 md:px-8 md:py-10">
+          <div className="flex shrink-0 flex-row items-center justify-center gap-3 px-4 pb-6 md:flex-col md:items-start md:justify-start md:p-0">
             {gallery.map((imgUrl, idx) => (
               <button
                 key={`${imgUrl}-${idx}`}

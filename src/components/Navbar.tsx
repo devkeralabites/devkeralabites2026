@@ -55,7 +55,7 @@ export function Navbar({
       </Link>
 
       <nav
-        className="hidden gap-7 text-[13px] font-bold uppercase tracking-[0.06em] md:flex lg:gap-[34px]"
+        className="hidden gap-7 font-display text-[17px] font-extrabold uppercase tracking-[0.06em] md:flex lg:gap-[34px]"
         aria-label="Main navigation"
       >
         {NAV_ITEMS.map((item) => {
