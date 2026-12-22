@@ -8,6 +8,7 @@ import { ProductCard } from "./ProductCard";
 type ShopCatalogClientProps = {
   products: Product[];
   initialCategory?: string;
+  initialQuery?: string;
 };
 
 const CATEGORY_TABS: Array<{ key: "all" | ProductCategory; label: string }> = [
@@ -28,6 +29,7 @@ const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
 export function ShopCatalogClient({
   products,
   initialCategory = "all",
+  initialQuery = "",
 }: ShopCatalogClientProps) {
   const { addToCart } = useCart();
 
@@ -41,6 +43,7 @@ export function ShopCatalogClient({
   const [category, setCategory] = useState<"all" | ProductCategory>(
     validInitialCategory,
   );
+  const [searchTerm, setSearchTerm] = useState(initialQuery);
   const [sort, setSort] = useState<SortOrder>("featured");
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
@@ -82,8 +85,13 @@ export function ShopCatalogClient({
     "Sort: Featured";
 
   const filtered = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
     const list = products.filter((item) => {
       if (category !== "all" && item.category !== category) return false;
+      if (q) {
+        const hay = `${item.name} ${item.subtitle} ${item.description}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
       return true;
     });
 
@@ -94,10 +102,24 @@ export function ShopCatalogClient({
       return [...list].sort((a, b) => b.price - a.price);
     }
     return list;
-  }, [products, category, sort]);
+  }, [products, category, searchTerm, sort]);
 
   return (
     <div className="overflow-x-hidden px-5 py-12 md:px-[5%] md:py-16">
+      {searchTerm.trim() && (
+        <div className="mb-6 flex items-center justify-between gap-3 border border-ink/20 bg-paper px-4 py-3 text-xs font-bold text-ink">
+          <span>
+            Showing results for &ldquo;{searchTerm.trim()}&rdquo; ({filtered.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => setSearchTerm("")}
+            className="border-0 bg-transparent p-0 text-xs font-extrabold uppercase tracking-[0.06em] text-green underline"
+          >
+            Clear search
+          </button>
+        </div>
+      )}
       <div className="mb-6 flex flex-col gap-6 sm:mb-10 sm:border-b sm:border-[rgba(21,59,39,0.22)] sm:pb-8">
         <div className="grid grid-cols-2 items-center gap-2.5 sm:flex sm:flex-wrap sm:justify-between sm:gap-4">
           <div className="hidden sm:flex sm:flex-wrap sm:gap-2">

@@ -57,7 +57,7 @@ export default async function RootLayout({
       lang="en"
       className={`${barlowCondensed.variable} ${dmSans.variable}`}
     >
-      <body className="antialiased overflow-x-clip">
+      <body className="antialiased overflow-x-clip" suppressHydrationWarning>
         <AuthProvider>
           <CartProvider products={products}>
             <StoreShell siteContent={siteContent}>{children}</StoreShell>

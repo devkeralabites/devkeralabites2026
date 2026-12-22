@@ -370,6 +370,20 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           KEY idx_site_settings_group (setting_group)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS hero_highlights (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          name VARCHAR(120) NOT NULL,
+          image VARCHAR(500) NOT NULL,
+          sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          KEY idx_hero_highlights_active_order (is_active, sort_order)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
     })().catch((err) => {
       globalThis.__keralaBitesSchemaReady = undefined;
       throw err;
@@ -1794,6 +1808,36 @@ export async function getNewsletterSubscribersFromDb(): Promise<
     id: Number(row.id),
     email: row.email,
     createdAt: new Date(row.created_at).toISOString(),
+  }));
+}
+
+export type HeroHighlightItem = {
+  id: number;
+  name: string;
+  image: string;
+  sortOrder: number;
+};
+
+type HeroHighlightRow = RowDataPacket & {
+  id: number;
+  name: string;
+  image: string;
+  sort_order: number;
+};
+
+/** Fetches active hero bottom highlight items ordered by sort_order. */
+export async function getHeroHighlightsFromDb(): Promise<HeroHighlightItem[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<HeroHighlightRow[]>(
+    "SELECT id, name, image, sort_order FROM hero_highlights WHERE is_active = 1 ORDER BY sort_order ASC, id ASC",
+  );
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    image: String(row.image),
+    sortOrder: Number(row.sort_order ?? 0),
   }));
 }
 

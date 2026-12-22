@@ -14,6 +14,7 @@ type ProductsSectionProps = {
   description?: string;
   actionLabel?: string;
   actionHref?: string;
+  mobileViewAllHref?: string;
   items: Product[];
   jars?: boolean;
   surface?: "cream" | "paper" | "white";
@@ -28,6 +29,7 @@ export function ProductsSection({
   description,
   actionLabel,
   actionHref,
+  mobileViewAllHref,
   items,
   jars = false,
   surface = "cream",
@@ -68,7 +70,7 @@ export function ProductsSection({
 
   const gridClass = jars
     ? "grid grid-cols-2 gap-x-3 gap-y-7 md:grid-cols-3 md:gap-x-[18px] xl:grid-cols-4"
-    : "grid grid-cols-2 gap-x-3 gap-y-6 md:gap-x-[18px] md:gap-y-[35px] lg:grid-cols-3 lg:gap-[18px]";
+    : "grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3 md:gap-x-[18px] md:gap-y-[35px] lg:grid-cols-4 lg:gap-[18px]";
 
   return (
     <section
@@ -104,7 +106,7 @@ export function ProductsSection({
         {actionLabel && actionHref && (
           <Link
             href={actionHref}
-            className="hidden min-h-11 items-center gap-2.5 border-b-2 border-ink pb-[5px] text-xs font-extrabold uppercase tracking-[0.08em] text-ink transition-opacity duration-200 hover:opacity-65 md:inline-flex"
+            className="hidden min-h-11 items-center gap-2.5 text-xs font-extrabold uppercase tracking-[0.08em] text-ink transition-opacity duration-200 hover:opacity-65 md:inline-flex"
           >
             {actionLabel} <Icon name="arrow" size={18} />
           </Link>
@@ -126,6 +128,17 @@ export function ProductsSection({
           </div>
         ))}
       </div>
+
+      {(mobileViewAllHref || actionHref) && (
+        <div className="mt-8 flex justify-center md:hidden">
+          <Link
+            href={mobileViewAllHref || actionHref!}
+            className="inline-flex min-h-13 items-center justify-center gap-[22px] bg-yellow px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
+          >
+            View all <Icon name="arrow" size={18} />
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

@@ -2,6 +2,7 @@ import type { Product } from "@/data/products";
 import type {
   AdminCategoryRecord,
   AdminCustomerRecord,
+  AdminHeroHighlightRecord,
   AdminSettingRecord,
   AdminWeightLabelRecord,
   OverviewDashboardData,
@@ -22,6 +23,7 @@ export type AdminSectionId =
   | "categories"
   | "weights"
   | "banners"
+  | "highlights"
   | "homepage"
   | "story"
   | "settings";
@@ -34,6 +36,7 @@ export type AdminCacheKey =
   | "products"
   | "categories"
   | "weights"
+  | "highlights"
   | "content"
   | "settings";
 
@@ -118,6 +121,12 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         cacheKey: "content",
       },
       {
+        id: "highlights",
+        label: "Hero Highlights",
+        description: "Upload icon images and names shown horizontally below the hero.",
+        cacheKey: "highlights",
+      },
+      {
         id: "homepage",
         label: "Homepage Sections",
         description: "Manage brand identity, announcement bar, marquee, and home story.",
@@ -156,6 +165,7 @@ export type AdminDataCache = {
   products: Product[];
   categories: AdminCategoryRecord[];
   weights: AdminWeightLabelRecord[];
+  highlights: AdminHeroHighlightRecord[];
   content: AdminSiteContentRecord[];
   settings: AdminSettingRecord[];
 };
