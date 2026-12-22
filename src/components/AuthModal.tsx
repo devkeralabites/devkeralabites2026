@@ -41,7 +41,7 @@ export function AuthModal() {
         aria-hidden="true"
       />
 
-      <div className="relative z-10 max-h-[92vh] w-full max-w-lg overflow-y-auto">
+      <div className="relative z-10 max-h-[94vh] w-full max-w-[420px] overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <button
           type="button"
           onClick={closeAuthModal}

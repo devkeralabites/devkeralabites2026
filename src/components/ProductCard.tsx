@@ -55,25 +55,25 @@ export function ProductCard({
           <p className="mt-1 text-sm text-muted">{product.subtitle}</p>
         </div>
         <div className="flex items-baseline gap-2 pt-0 md:pt-[7px]">
+          <strong className="text-sm font-bold text-ink">
+            {formatRupees(product.price)}
+          </strong>
           {product.compareAtPrice && (
             <span className="text-xs text-muted line-through">
               {formatRupees(product.compareAtPrice)}
             </span>
           )}
-          <strong className="text-sm font-bold text-ink">
-            {formatRupees(product.price)}
-          </strong>
         </div>
       </div>
 
       <button
         type="button"
-        className="group/btn mt-auto flex min-h-11 w-full items-center justify-between gap-1 border border-ink bg-transparent px-2 py-2 font-sans text-sm font-extrabold uppercase tracking-normal text-ink transition-colors duration-200 hover:bg-green hover:text-white focus-visible:outline-2 focus-visible:outline-green focus-visible:outline-offset-[3px] md:px-4 md:py-3.5 md:tracking-[0.08em]"
+        className="group/btn mt-auto flex min-h-11 w-full items-center justify-between gap-1 bg-green px-3 py-2.5 font-sans text-sm font-extrabold uppercase tracking-normal text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)] focus-visible:outline-2 focus-visible:outline-green focus-visible:outline-offset-[3px] md:px-4 md:py-3.5 md:tracking-[0.08em]"
         onClick={() => onAdd(product)}
         aria-label={`Add ${product.name}, ${product.subtitle}, to bag`}
       >
         <span>Add to bag</span>
-        <Icon name="cart" size={18} />
+        <Icon name="cart" size={18} className="brightness-0 invert" />
       </button>
     </article>
   );

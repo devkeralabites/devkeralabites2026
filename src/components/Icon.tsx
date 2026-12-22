@@ -5,6 +5,7 @@ import {
   Plus,
   ShoppingBag,
   ShoppingCart,
+  Trash2,
   X,
 } from "lucide-react";
 
@@ -15,7 +16,8 @@ export type IconName =
   | "close"
   | "arrow"
   | "minus"
-  | "plus";
+  | "plus"
+  | "trash";
 
 type IconProps = {
   name: IconName;
@@ -31,6 +33,7 @@ const ICON_MAP = {
   arrow: ArrowRight,
   minus: Minus,
   plus: Plus,
+  trash: Trash2,
 } as const;
 
 /** Renders a crisp Lucide React icon. */

@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { HeroHighlightsStrip } from "@/components/HeroHighlightsStrip";
 import { Icon } from "@/components/Icon";
 import { MarqueeBanner } from "@/components/MarqueeBanner";
 import { SnackImage } from "@/components/SnackImage";
-import { getSiteContentFromDb } from "@/lib/db";
+import { getHeroHighlightsFromDb, getSiteContentFromDb } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Our Story & Why Crunch",
@@ -14,7 +15,10 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function StoryPage() {
-  const siteContent = await getSiteContentFromDb();
+  const [siteContent, highlights] = await Promise.all([
+    getSiteContentFromDb(),
+    getHeroHighlightsFromDb(),
+  ]);
   const storyHero = siteContent.byKey.story_hero;
   const principles = siteContent.bySection.principles ?? [];
   const faqs = siteContent.bySection.faq ?? [];
@@ -27,7 +31,7 @@ export default async function StoryPage() {
       {storyHero && (
         <section
           data-no-reveal="true"
-          className="grid min-h-[calc(100svh-107px)] grid-cols-1 items-center gap-8 bg-teal px-5 py-10 text-white md:h-[calc(100svh-121px)] md:grid-cols-2 md:gap-12 md:overflow-hidden md:px-[5%] md:py-10"
+          className="grid min-h-[calc(100svh-107px)] grid-cols-1 items-center gap-8 bg-teal px-5 py-10 text-white md:h-[calc(100svh-121px)] md:grid-cols-2 md:gap-8 md:overflow-hidden md:px-[5%] md:py-4 lg:grid-cols-[44%_56%]"
         >
           <div>
             {storyHero.subtitle && (
@@ -55,20 +59,20 @@ export default async function StoryPage() {
               </p>
             )}
             <div
-              className="hero-slide-left mt-7 flex flex-wrap gap-4"
+              className="hero-slide-left mt-7 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:justify-center md:justify-start"
               style={{ animationDelay: "480ms" }}
             >
               {storyHero.ctaLabel && storyHero.ctaHref && (
                 <Link
                   href={storyHero.ctaHref}
-                  className="inline-flex min-h-14 items-center gap-4 bg-yellow px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_#0d2321]"
+                  className="inline-flex min-h-14 w-full items-center justify-center gap-4 bg-yellow px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_#0d2321] sm:w-auto"
                 >
                   {storyHero.ctaLabel} <Icon name="arrow" size={18} />
                 </Link>
               )}
               <Link
                 href="/contact"
-                className="group inline-flex min-h-14 items-center gap-4 border border-white px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-white hover:bg-white hover:text-ink"
+                className="group inline-flex min-h-14 w-full items-center justify-center gap-4 border border-white px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-white hover:bg-white hover:text-ink sm:w-auto"
               >
                 Bulk &amp; party orders
               </Link>
@@ -76,12 +80,12 @@ export default async function StoryPage() {
           </div>
 
           {storyHero.image && (
-            <div className="relative mx-auto flex h-full w-full max-w-2xl items-center justify-center">
-              <div className="story-wave flex h-full w-full items-center justify-center">
+            <div className="relative -mx-5 flex h-full w-[calc(100%+2.5rem)] items-center justify-center md:mx-0 md:w-full">
+              <div className="flex h-full w-full items-center justify-center">
                 <SnackImage
                   image={storyHero.image}
                   alt={storyHero.title || "Kerala Bites story"}
-                  className="max-h-[52svh] w-auto max-w-full object-contain md:max-h-[84svh]"
+                  className="h-auto max-h-[82svh] w-full scale-105 object-contain md:h-full md:max-h-full md:scale-100"
                   eager
                 />
               </div>
@@ -124,6 +128,8 @@ export default async function StoryPage() {
           </div>
         </section>
       )}
+
+      <HeroHighlightsStrip items={highlights} />
 
       {faqs.length > 0 && (
         <section className="border-t border-[rgba(21,59,39,0.22)] bg-paper px-5 py-16 md:px-[5%] md:py-24">

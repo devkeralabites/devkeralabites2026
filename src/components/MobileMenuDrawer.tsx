@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import type { SiteContentItem } from "@/lib/db";
 import { Icon } from "./Icon";
 import { SnackImage } from "./SnackImage";
+import { openTrackOrderModal } from "./TrackOrderModal";
 
 type MobileMenuDrawerProps = {
   open: boolean;
@@ -14,10 +15,9 @@ type MobileMenuDrawerProps = {
 };
 
 const MOBILE_LINKS = [
-  { href: "/shop", label: "Shop snacks" },
-  { href: "/shop?category=jars", label: "Snack jars" },
+  { href: "/", label: "Home" },
+  { href: "/shop", label: "Shop all" },
   { href: "/story", label: "Our story" },
-  { href: "/orders", label: "Track order" },
   { href: "/account", label: "My account" },
   { href: "/contact", label: "Contact" },
   { href: "/cart", label: "Your bag" },
@@ -97,6 +97,16 @@ export function MobileMenuDrawer({
               </Link>
             ),
           )}
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              openTrackOrderModal();
+            }}
+            className="border-0 border-b border-[rgba(21,59,39,0.22)] bg-transparent py-[16px] text-left font-display text-[36px] font-extrabold uppercase leading-none text-ink transition-opacity duration-200 hover:opacity-65"
+          >
+            Track order
+          </button>
         </nav>
       </aside>
     </>

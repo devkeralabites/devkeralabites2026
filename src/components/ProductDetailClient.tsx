@@ -65,9 +65,9 @@ export function ProductDetailClient({
 
   return (
     <main className="bg-cream pb-28 md:pb-0">
-      <section className="grid grid-cols-1 bg-paper md:grid-cols-2">
-        <div className="relative flex flex-col-reverse items-center justify-center gap-4 overflow-hidden p-0 md:min-h-[760px] md:flex-row md:items-start md:justify-center md:gap-4 md:px-8 md:py-10">
-          <div className="flex shrink-0 flex-row items-center justify-center gap-3 px-4 pb-6 md:flex-col md:items-start md:justify-start md:p-0">
+      <section className="grid grid-cols-1 bg-paper md:grid-cols-2 md:gap-10 md:px-[5%]">
+        <div className="relative flex flex-col-reverse items-center justify-center gap-4 overflow-hidden px-5 pt-5 pb-2 md:min-h-[760px] md:flex-row md:items-start md:justify-center md:gap-4 md:px-0 md:py-10">
+          <div className="flex shrink-0 flex-row items-center justify-center gap-3 pb-4 md:flex-col md:items-start md:justify-start md:p-0">
             {gallery.map((imgUrl, idx) => (
               <button
                 key={`${imgUrl}-${idx}`}
@@ -94,13 +94,13 @@ export function ProductDetailClient({
             <SnackImage
               image={currentImage}
               alt={`${product.name} — ${product.subtitle}`}
-              className="h-auto w-full object-contain md:h-[680px] md:w-auto md:max-w-full"
+              className="h-auto w-full rounded-lg object-contain md:h-[680px] md:w-auto md:max-w-full md:rounded-none"
               eager
             />
           </div>
         </div>
 
-        <div className="flex flex-col justify-center bg-paper px-5 py-10 md:px-[6vw] md:py-16">
+        <div className="flex flex-col justify-center bg-paper px-5 py-10 md:px-0 md:py-16">
           <div className="mb-3 flex flex-wrap items-center gap-3">
             <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
               {product.category === "chips"
@@ -251,7 +251,7 @@ export function ProductDetailClient({
             </div>
             <Link
               href="/shop"
-              className="hidden items-center gap-2 border-b-2 border-ink pb-1 text-xs font-extrabold uppercase tracking-[0.08em] text-ink md:inline-flex"
+              className="hidden items-center gap-2 text-xs font-extrabold uppercase tracking-[0.08em] text-ink transition-opacity duration-200 hover:opacity-65 md:inline-flex"
             >
               All snacks <Icon name="arrow" size={16} />
             </Link>

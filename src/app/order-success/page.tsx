@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { Icon } from "@/components/Icon";
 import { SnackImage } from "@/components/SnackImage";
+import { openTrackOrderModal } from "@/components/TrackOrderModal";
 import { useCart } from "@/context/CartContext";
 import { formatRupees } from "@/data/products";
 import type { OrderWithItems } from "@/lib/db";
@@ -200,12 +201,13 @@ function OrderSuccessContent() {
             Continue shopping
             <Icon name="arrow" className="brightness-0 invert" />
           </Link>
-          <Link
-            href={`/orders${order?.orderNumber ? `?order=${encodeURIComponent(order.orderNumber)}` : ""}`}
+          <button
+            type="button"
+            onClick={() => openTrackOrderModal(order?.orderNumber)}
             className="inline-flex min-h-13 items-center border border-ink bg-transparent px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-ink hover:bg-cream"
           >
             Track order status
-          </Link>
+          </button>
         </div>
       </div>
     </main>
