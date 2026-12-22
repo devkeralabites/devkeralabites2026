@@ -12,7 +12,7 @@ type AuthFormPanelProps = {
 };
 
 const INPUT_CLASS =
-  "min-h-12 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green";
+  "min-h-10 w-full border border-ink bg-cream px-3.5 text-sm text-ink outline-none placeholder:text-xs placeholder:text-muted/70 focus:border-green";
 
 function PasswordInput({
   id,
@@ -202,11 +202,11 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
   };
 
   return (
-    <section className="mx-auto max-w-lg border-2 border-ink bg-paper p-6 shadow-[6px_6px_0_var(--ink)] md:p-8">
-      <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
+    <section className="mx-auto max-w-[420px] bg-paper p-5 shadow-[0_20px_50px_rgba(13,35,33,0.22)] md:p-6">
+      <p className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
         {isAdmin ? "Kerala Bites · Admin Portal" : "Kerala Bites · Customer Account"}
       </p>
-      <h1 className="font-display text-4xl font-black uppercase leading-none text-ink md:text-5xl">
+      <h1 className="font-display text-3xl font-black uppercase leading-none text-ink md:text-4xl">
         {view === "login" && (isAdmin ? "Admin Sign In" : "Welcome Back")}
         {view === "register" && "Create Account"}
         {view === "forgot" && "Forgot Password"}
@@ -214,11 +214,11 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
       </h1>
 
       {!isAdmin && (view === "login" || view === "register") && (
-        <div className="mt-5 grid grid-cols-2 gap-2">
+        <div className="mt-4 grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => switchView("login")}
-            className={`min-h-11 border border-ink text-xs font-extrabold uppercase tracking-[0.08em] transition-all ${
+            className={`min-h-10 border border-ink text-xs font-extrabold uppercase tracking-[0.08em] transition-all ${
               view === "login"
                 ? "bg-green text-white shadow-[3px_3px_0_var(--ink)]"
                 : "bg-cream text-ink hover:bg-yellow"
@@ -229,7 +229,7 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
           <button
             type="button"
             onClick={() => switchView("register")}
-            className={`min-h-11 border border-ink text-xs font-extrabold uppercase tracking-[0.08em] transition-all ${
+            className={`min-h-10 border border-ink text-xs font-extrabold uppercase tracking-[0.08em] transition-all ${
               view === "register"
                 ? "bg-green text-white shadow-[3px_3px_0_var(--ink)]"
                 : "bg-cream text-ink hover:bg-yellow"
@@ -258,7 +258,7 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+      <form onSubmit={handleSubmit} className="mt-4 space-y-3">
         {view === "register" && !isAdmin && (
           <div>
             <label
@@ -375,7 +375,7 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex min-h-14 w-full items-center justify-center gap-3 bg-green px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)] disabled:opacity-60"
+          className="inline-flex min-h-12 w-full items-center justify-center gap-3 bg-green px-6 text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)] disabled:opacity-60"
         >
           {loading
             ? "Please wait..."
@@ -392,12 +392,12 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
         </button>
       </form>
 
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-4 border-t border-[rgba(21,59,39,0.18)] pt-4 text-center text-xs font-bold">
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-4 border-t border-[rgba(21,59,39,0.18)] pt-3 text-center text-xs font-bold">
         {view === "login" ? (
           <button
             type="button"
             onClick={() => switchView("forgot")}
-            className="text-green underline underline-offset-4 hover:text-ink"
+            className="text-green hover:text-ink"
           >
             Forgot password? Send OTP
           </button>
@@ -405,7 +405,7 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
           <button
             type="button"
             onClick={() => switchView("login")}
-            className="text-green underline underline-offset-4 hover:text-ink"
+            className="text-green hover:text-ink"
           >
             ← Back to sign in
           </button>
@@ -415,7 +415,7 @@ export function AuthFormPanel({ role, onSuccess }: AuthFormPanelProps) {
           <button
             type="button"
             onClick={() => switchView("forgot")}
-            className="text-muted underline underline-offset-4 hover:text-ink"
+            className="text-muted hover:text-ink"
           >
             Resend OTP
           </button>

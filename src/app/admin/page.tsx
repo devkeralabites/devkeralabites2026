@@ -6,6 +6,7 @@ import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { CategoriesSection } from "@/components/admin/CategoriesSection";
 import { ContentSection } from "@/components/admin/ContentSection";
 import { CustomersSection } from "@/components/admin/CustomersSection";
+import { HighlightsSection } from "@/components/admin/HighlightsSection";
 import { InventorySection } from "@/components/admin/InventorySection";
 import { OrdersSection } from "@/components/admin/OrdersSection";
 import { OverviewSection } from "@/components/admin/OverviewSection";
@@ -27,6 +28,7 @@ import type { Product } from "@/data/products";
 import type {
   AdminCategoryRecord,
   AdminCustomerRecord,
+  AdminHeroHighlightRecord,
   AdminSettingRecord,
   AdminWeightLabelRecord,
   OverviewDashboardData,
@@ -45,6 +47,7 @@ const EMPTY_CACHE: AdminDataCache = {
   products: [],
   categories: [],
   weights: [],
+  highlights: [],
   content: [],
   settings: [],
 };
@@ -57,6 +60,7 @@ const INITIAL_LOADING: Record<AdminCacheKey, boolean> = {
   products: false,
   categories: false,
   weights: false,
+  highlights: false,
   content: false,
   settings: false,
 };
@@ -195,6 +199,20 @@ export default function AdminPage() {
             setCache((prev) => ({
               ...prev,
               categories: data.categories ?? [],
+            }));
+            markKeyLoaded(key);
+          }
+        } else if (key === "highlights") {
+          const res = await fetch("/api/admin/highlights", {
+            cache: "no-store",
+          });
+          if (res.ok) {
+            const data = (await res.json()) as {
+              highlights?: AdminHeroHighlightRecord[];
+            };
+            setCache((prev) => ({
+              ...prev,
+              highlights: data.highlights ?? [],
             }));
             markKeyLoaded(key);
           }
@@ -434,6 +452,17 @@ export default function AdminPage() {
               defaultSection="banner"
               loading={loadingKeys.content}
               onChange={(content) => setCache((prev) => ({ ...prev, content }))}
+              notify={notify}
+            />
+          )}
+
+          {activeSection === "highlights" && (
+            <HighlightsSection
+              highlights={cache.highlights}
+              loading={loadingKeys.highlights}
+              onChange={(highlights) =>
+                setCache((prev) => ({ ...prev, highlights }))
+              }
               notify={notify}
             />
           )}

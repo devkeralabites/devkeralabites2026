@@ -707,3 +707,78 @@ export async function deleteWeightLabelInDb(id: number): Promise<boolean> {
   return res.affectedRows > 0;
 }
 
+export type AdminHeroHighlightRecord = {
+  id: number;
+  name: string;
+  image: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
+export async function getHeroHighlightsAdminFromDb(): Promise<
+  AdminHeroHighlightRecord[]
+> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<RowDataPacket[]>(
+    "SELECT id, name, image, sort_order, is_active FROM hero_highlights ORDER BY sort_order ASC, id ASC",
+  );
+  return rows.map((r) => ({
+    id: Number(r.id),
+    name: String(r.name),
+    image: String(r.image),
+    sortOrder: Number(r.sort_order ?? 0),
+    isActive: Boolean(r.is_active),
+  }));
+}
+
+export async function createHeroHighlightInDb(input: {
+  name: string;
+  image: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}): Promise<AdminHeroHighlightRecord> {
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const name = input.name.trim();
+  const image = input.image.trim();
+  const sortOrder = Math.max(0, Math.round(input.sortOrder ?? 0));
+  const isActive = input.isActive ?? true;
+  const [res] = await pool.query<ResultSetHeader>(
+    "INSERT INTO hero_highlights (name, image, sort_order, is_active) VALUES (?, ?, ?, ?)",
+    [name, image, sortOrder, isActive ? 1 : 0],
+  );
+  return { id: Number(res.insertId), name, image, sortOrder, isActive };
+}
+
+export async function updateHeroHighlightInDb(
+  id: number,
+  input: { name: string; image: string; sortOrder?: number; isActive?: boolean },
+): Promise<AdminHeroHighlightRecord | null> {
+  if (!isDatabaseConfigured()) return null;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const name = input.name.trim();
+  const image = input.image.trim();
+  const sortOrder = Math.max(0, Math.round(input.sortOrder ?? 0));
+  const isActive = input.isActive ?? true;
+  const [res] = await pool.query<ResultSetHeader>(
+    "UPDATE hero_highlights SET name = ?, image = ?, sort_order = ?, is_active = ? WHERE id = ?",
+    [name, image, sortOrder, isActive ? 1 : 0, id],
+  );
+  if (res.affectedRows === 0) return null;
+  return { id, name, image, sortOrder, isActive };
+}
+
+export async function deleteHeroHighlightInDb(id: number): Promise<boolean> {
+  if (!isDatabaseConfigured()) return false;
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [res] = await pool.query<ResultSetHeader>(
+    "DELETE FROM hero_highlights WHERE id = ?",
+    [id],
+  );
+  return res.affectedRows > 0;
+}
+

@@ -1,6 +1,9 @@
+"use client";
+
 import Link from "next/link";
 import type { SiteContentItem } from "@/lib/db";
 import { SnackImage } from "./SnackImage";
+import { openTrackOrderModal } from "./TrackOrderModal";
 
 export function Footer({
   brand,
@@ -11,7 +14,7 @@ export function Footer({
   const year = new Date().getFullYear();
 
   return (
-    <footer className="bg-ink px-5 pt-[70px] pb-[25px] text-white md:px-[5%]">
+    <footer className="bg-ink px-5 pt-[70px] pb-24 text-white md:px-[5%] md:pb-[25px]">
       <div className="grid grid-cols-2 gap-10 pb-[70px] md:grid-cols-[2fr_repeat(3,1fr)]">
         <Link
           className="col-span-2 mb-[25px] inline-flex min-h-11 items-center justify-self-start md:col-span-1 md:mb-0"
@@ -44,9 +47,13 @@ export function Footer({
           >
             Snack jars
           </Link>
-          <Link className="transition-opacity duration-200 hover:opacity-58" href="/orders">
+          <button
+            type="button"
+            onClick={() => openTrackOrderModal()}
+            className="border-0 bg-transparent p-0 text-left text-xs text-white transition-opacity duration-200 hover:opacity-58"
+          >
             Track order
-          </Link>
+          </button>
         </div>
 
         <div className="flex flex-col items-start gap-3 text-xs">

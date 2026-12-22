@@ -15,6 +15,7 @@ type CartDrawerProps = {
   totals: OrderTotals;
   onClose: () => void;
   onUpdateQuantity: (id: number, delta: number) => void;
+  onRemoveItem: (id: number) => void;
 };
 
 export function CartDrawer({
@@ -25,6 +26,7 @@ export function CartDrawer({
   totals,
   onClose,
   onUpdateQuantity,
+  onRemoveItem,
 }: CartDrawerProps) {
   useEffect(() => {
     if (!open) return;
@@ -152,9 +154,20 @@ export function CartDrawer({
                       </div>
                     </div>
 
-                    <strong className="mt-[5px] self-start text-xs font-bold text-ink">
-                      {formatRupees(product.price * quantity)}
-                    </strong>
+                    <div className="flex flex-col items-end justify-between self-stretch py-0.5">
+                      <button
+                        type="button"
+                        onClick={() => onRemoveItem(product.id)}
+                        aria-label={`Delete ${product.name}, ${product.subtitle} from bag`}
+                        title="Remove item"
+                        className="border-0 bg-transparent p-1 text-muted transition-colors hover:text-ink"
+                      >
+                        <Icon name="trash" size={15} />
+                      </button>
+                      <strong className="text-xs font-bold text-ink">
+                        {formatRupees(product.price * quantity)}
+                      </strong>
+                    </div>
                   </div>
                 );
               })}

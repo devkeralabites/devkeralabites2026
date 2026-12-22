@@ -98,14 +98,14 @@ export function StorySection({ content, principles }: StorySectionProps) {
       data-no-reveal="true"
       className="grid grid-cols-1 items-center justify-between gap-[55px] overflow-x-hidden bg-teal px-5 py-[75px] text-white md:grid-cols-2 md:px-[5%] md:py-[130px] lg:grid-cols-[46%_46%]"
     >
-      <div className="relative grid min-h-[360px] place-items-center md:min-h-[450px] lg:min-h-[570px]">
+      <div className="relative grid min-h-[400px] place-items-center md:min-h-[520px] lg:min-h-[640px]">
         {content.image && (
           <div
             ref={imageWrapRef}
             style={{
               transform: "translate3d(-100%, 0, 0)",
             }}
-            className="relative h-[min(88vw,390px)] w-[min(88vw,390px)] overflow-hidden will-change-transform md:h-[min(39vw,500px)] md:w-[min(39vw,500px)]"
+            className="relative h-[min(94vw,460px)] w-[min(94vw,460px)] overflow-hidden will-change-transform md:h-[min(46vw,640px)] md:w-[min(46vw,640px)]"
           >
             <SnackImage
               image={content.image}

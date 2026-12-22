@@ -2,9 +2,10 @@
 
 import { useCart } from "@/context/CartContext";
 import type { Product } from "@/data/products";
-import type { SiteContentBundle } from "@/lib/db";
+import type { HeroHighlightItem, SiteContentBundle } from "@/lib/db";
 import { BackToTopButton } from "./BackToTopButton";
 import { CrowdPleaserSection } from "./CrowdPleaserSection";
+import { HeroHighlightsStrip } from "./HeroHighlightsStrip";
 import { HeroSection } from "./HeroSection";
 import { MarqueeBanner } from "./MarqueeBanner";
 import { NewsletterSection } from "./NewsletterSection";
@@ -14,11 +15,13 @@ import { StorySection } from "./StorySection";
 type StorefrontPageProps = {
   products: Product[];
   siteContent: SiteContentBundle;
+  highlights: HeroHighlightItem[];
 };
 
 export function StorefrontPage({
   products,
   siteContent,
+  highlights,
 }: StorefrontPageProps) {
   const { addToCart } = useCart();
 
@@ -39,10 +42,13 @@ export function StorefrontPage({
         title="Meet the flavor fam."
         actionLabel="Explore snack jars"
         actionHref="/shop?category=jars"
+        mobileViewAllHref="/shop?category=chips"
         items={signatureProducts}
         surface="white"
         onAdd={(product) => addToCart(product, 1, true)}
       />
+
+      <HeroHighlightsStrip items={highlights} />
 
       <ProductsSection
         id="more-snacks"
@@ -52,6 +58,7 @@ export function StorefrontPage({
         description="Spicy potato sticks, crisp jackfruit chips, and traditional sesame sweets."
         actionLabel="View full catalog"
         actionHref="/shop"
+        mobileViewAllHref="/shop?category=jars"
         items={jarProducts}
         jars
         surface="paper"

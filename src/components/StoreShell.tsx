@@ -6,11 +6,13 @@ import { useCart } from "@/context/CartContext";
 import type { SiteContentBundle } from "@/lib/db";
 import { AnnouncementBar } from "./AnnouncementBar";
 import { AuthModal } from "./AuthModal";
+import { BottomNavbar } from "./BottomNavbar";
 import { CartDrawer } from "./CartDrawer";
 import { Footer } from "./Footer";
 import { MobileMenuDrawer } from "./MobileMenuDrawer";
 import { Navbar } from "./Navbar";
 import { ScrollRevealObserver } from "./ScrollRevealObserver";
+import { TrackOrderModal } from "./TrackOrderModal";
 
 export function StoreShell({
   children,
@@ -36,6 +38,7 @@ export function StoreShell({
     setCartOpen,
     setMenuOpen,
     updateQuantity,
+    removeFromCart,
   } = useCart();
 
   if (isAdminRoute) {
@@ -57,7 +60,9 @@ export function StoreShell({
       />
 
       <ScrollRevealObserver />
-      <div className="flex-1">{children}</div>
+      <div className={isHome ? "flex-1" : "flex-1 pb-24 md:pb-0"}>
+        {children}
+      </div>
 
       {isHome ? (
         <Footer brand={brand} footerLogo={footerLogo} />
@@ -75,6 +80,8 @@ export function StoreShell({
 
       <AuthModal />
 
+      <TrackOrderModal />
+
       <CartDrawer
         open={cartOpen}
         cart={cart}
@@ -83,6 +90,13 @@ export function StoreShell({
         totals={totals}
         onClose={() => setCartOpen(false)}
         onUpdateQuantity={updateQuantity}
+        onRemoveItem={removeFromCart}
+      />
+
+      <BottomNavbar
+        cartCount={cartCount}
+        cartOpen={cartOpen}
+        onOpenCart={() => setCartOpen(true)}
       />
     </div>
   );
