@@ -1574,6 +1574,57 @@ export async function updateProductInDb(
   return hydrated[0];
 }
 
+export async function getProductImageUrlsByIdFromDb(
+  id: number,
+): Promise<string[]> {
+  if (!isDatabaseConfigured()) return [];
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+  const [rows] = await pool.query<
+    (RowDataPacket & Pick<ProductRow, "image" | "images">)[]
+  >("SELECT image, images FROM products WHERE id = ? LIMIT 1", [id]);
+  if (!rows[0]) return [];
+  return parseImagesColumn(rows[0].images, rows[0].image);
+}
+
+export async function filterUnreferencedImageUrlsInDb(
+  urls: string[],
+): Promise<string[]> {
+  const uniqueUrls = Array.from(
+    new Set(urls.map((u) => u.trim()).filter(Boolean)),
+  );
+  if (uniqueUrls.length === 0 || !isDatabaseConfigured()) return [];
+
+  await ensureSchemaAndSeed();
+  const pool = getPool();
+
+  const referenced = new Set<string>();
+  const [productRows] = await pool.query<
+    (RowDataPacket & Pick<ProductRow, "image" | "images">)[]
+  >("SELECT image, images FROM products");
+  for (const row of productRows) {
+    for (const img of parseImagesColumn(row.images, row.image)) {
+      referenced.add(img);
+    }
+  }
+
+  const [contentRows] = await pool.query<(RowDataPacket & { image: string })[]>(
+    "SELECT image FROM site_content WHERE image <> ''",
+  );
+  for (const row of contentRows) {
+    if (row.image) referenced.add(row.image.trim());
+  }
+
+  const [highlightRows] = await pool.query<
+    (RowDataPacket & { image: string })[]
+  >("SELECT image FROM hero_highlights WHERE image <> ''");
+  for (const row of highlightRows) {
+    if (row.image) referenced.add(row.image.trim());
+  }
+
+  return uniqueUrls.filter((url) => !referenced.has(url));
+}
+
 export async function deleteProductInDb(id: number): Promise<boolean> {
   if (!isDatabaseConfigured()) return false;
   await ensureSchemaAndSeed();

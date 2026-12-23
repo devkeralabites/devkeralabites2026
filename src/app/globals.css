@@ -71,6 +71,40 @@
   }
 }
 
+/* Brand-matched scrollbar for the dark green admin sidebar */
+.admin-sidebar-scroll {
+  scrollbar-gutter: stable;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .admin-sidebar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(214, 226, 148, 0.35) #153b27;
+  }
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar-button {
+  display: none;
+  height: 0;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar-track {
+  background: #153b27;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(214, 226, 148, 0.32);
+  border-radius: 9999px;
+}
+
+.admin-sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 197, 46, 0.72);
+}
+
 @keyframes page-enter {
   from {
     opacity: 0;

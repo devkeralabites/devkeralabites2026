@@ -36,7 +36,7 @@ export function AdminSidebar({
       </div>
 
       <nav
-        className="flex-1 space-y-6 overflow-y-auto px-3 py-4"
+        className="admin-sidebar-scroll flex-1 space-y-6 overflow-y-auto px-3 py-4"
         aria-label="Admin sections"
       >
         {ADMIN_NAV_GROUPS.map((group) => (

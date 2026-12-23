@@ -121,3 +121,98 @@ export async function uploadImageToCloudinary(input: {
   };
 }
 
+/**
+ * Extracts the Cloudinary public_id from a delivery URL belonging to the configured cloud.
+ * Returns null if the URL is not a Cloudinary upload URL for this cloud.
+ */
+export function extractCloudinaryPublicId(imageUrl: string): string | null {
+  const trimmed = imageUrl.trim();
+  if (!trimmed) return null;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.hostname !== "res.cloudinary.com") return null;
+
+  const { cloudName } = getCloudinaryConfig();
+  const segments = parsed.pathname.split("/").filter(Boolean);
+  // Expected shape: /<cloudName>/image/upload/[transformations/][v<version>/]<publicId>.<ext>
+  if (segments.length < 4) return null;
+  if (cloudName && segments[0] !== cloudName) return null;
+  if (segments[1] !== "image" || segments[2] !== "upload") return null;
+
+  let rest = segments.slice(3);
+  const versionIndex = rest.findIndex((seg) => /^v\d+$/.test(seg));
+  if (versionIndex >= 0) {
+    rest = rest.slice(versionIndex + 1);
+  } else {
+    // Strip leading transformation segments (e.g., "w_800,q_auto") if no version segment exists
+    while (rest.length > 1 && (rest[0].includes(",") || /^[a-z]{1,2}_[^/]+$/.test(rest[0]))) {
+      rest = rest.slice(1);
+    }
+  }
+
+  if (rest.length === 0) return null;
+
+  const joined = rest.map((seg) => decodeURIComponent(seg)).join("/");
+  const lastDot = joined.lastIndexOf(".");
+  const lastSlash = joined.lastIndexOf("/");
+  if (lastDot > lastSlash) {
+    return joined.slice(0, lastDot);
+  }
+  return joined;
+}
+
+/**
+ * Deletes an image from Cloudinary by its public_id using signed REST API v1_1.
+ */
+export async function deleteImageFromCloudinary(
+  publicId: string,
+): Promise<boolean> {
+  const trimmedId = publicId.trim();
+  if (!trimmedId) return false;
+
+  const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
+  if (!cloudName || !apiKey || !apiSecret || apiSecret === apiKey) {
+    return false;
+  }
+
+  const timestamp = String(Math.floor(Date.now() / 1000));
+  const signature = signCloudinaryParams(
+    { public_id: trimmedId, timestamp },
+    apiSecret,
+  );
+
+  const form = new FormData();
+  form.append("public_id", trimmedId);
+  form.append("api_key", apiKey);
+  form.append("timestamp", timestamp);
+  form.append("signature", signature);
+
+  const res = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`,
+    {
+      method: "POST",
+      body: form,
+    },
+  );
+
+  const data = (await res.json()) as {
+    result?: string;
+    error?: { message?: string };
+  };
+
+  if (!res.ok) {
+    throw new Error(
+      data.error?.message || `Cloudinary delete failed (${res.status})`,
+    );
+  }
+
+  return data.result === "ok" || data.result === "not found";
+}
+
+

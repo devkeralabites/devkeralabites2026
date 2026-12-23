@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { SnackImage } from "@/components/SnackImage";
 import type { AdminHeroHighlightRecord } from "@/lib/admin-db";
+import { compressImageIfNeeded } from "@/lib/compress-image";
 import { CategoriesSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
@@ -48,8 +49,9 @@ export function HighlightsSection({
     if (!draft) return;
     setUploading(true);
     try {
+      const fileToUpload = await compressImageIfNeeded(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", fileToUpload);
       form.append("publicId", `hero_highlight_${Date.now()}`);
       const res = await fetch("/api/admin/upload", {
         method: "POST",

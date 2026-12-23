@@ -9,6 +9,7 @@ import {
   type SpiceLevel,
 } from "@/data/products";
 import type { AdminWeightLabelRecord } from "@/lib/admin-db";
+import { compressImageIfNeeded } from "@/lib/compress-image";
 import { AdminStatCard } from "./charts";
 import { TableRowsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
@@ -169,8 +170,9 @@ export function ProductsSection({
     if (!file || !draft) return;
     setUploadingSlot(slotIndex);
     try {
+      const fileToUpload = await compressImageIfNeeded(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", fileToUpload);
       const res = await fetch("/api/admin/upload", {
         method: "POST",
         body: form,
