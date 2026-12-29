@@ -66,7 +66,7 @@ export default function CheckoutPage() {
   const router = useRouter();
   const { user } = useAuth();
   const {
-    cart,
+    cartLines,
     cartItems,
     totals,
     clearCart,
@@ -129,9 +129,10 @@ export default function CheckoutPage() {
     };
   }, [user]);
 
-  const lineItemsPayload = cartItems.map((product) => ({
-    productId: product.id,
-    quantity: cart[product.id] ?? 1,
+  const lineItemsPayload = cartLines.map((line) => ({
+    productId: line.product.id,
+    weightLabel: line.weightLabel,
+    quantity: line.quantity,
   }));
 
   const buildClientFallbackOrder = (
@@ -161,19 +162,16 @@ export default function CheckoutPage() {
     razorpayOrderId,
     razorpayPaymentId,
     createdAt: new Date().toISOString(),
-    items: cartItems.map((product) => {
-      const qty = cart[product.id] ?? 1;
-      return {
-        productId: product.id,
-        productSlug: product.slug,
-        productName: product.name,
-        productSubtitle: product.subtitle,
-        productImage: product.image,
-        unitPriceInr: product.price,
-        quantity: qty,
-        lineTotalInr: product.price * qty,
-      };
-    }),
+    items: cartLines.map((line) => ({
+      productId: line.product.id,
+      productSlug: line.product.slug,
+      productName: line.product.name,
+      productSubtitle: line.weightLabel,
+      productImage: line.product.image,
+      unitPriceInr: line.price,
+      quantity: line.quantity,
+      lineTotalInr: line.price * line.quantity,
+    })),
   });
 
   const handleCheckout = async (event: FormEvent<HTMLFormElement>) => {
@@ -667,11 +665,11 @@ export default function CheckoutPage() {
           </h2>
 
           <div className="max-h-72 divide-y divide-[rgba(21,59,39,0.14)] overflow-y-auto py-2">
-            {cartItems.map((product) => {
-              const qty = cart[product.id] ?? 1;
+            {cartLines.map((line) => {
+              const { product, quantity: qty, weightLabel, price, key } = line;
               return (
                 <div
-                  key={product.id}
+                  key={key}
                   className="flex items-center gap-3 py-3"
                 >
                   <div
@@ -689,11 +687,11 @@ export default function CheckoutPage() {
                       {product.name}
                     </p>
                     <p className="text-xs text-muted">
-                      {product.weightLabel} × {qty}
+                      {weightLabel} × {qty}
                     </p>
                   </div>
                   <strong className="text-sm font-bold text-ink">
-                    {formatRupees(product.price * qty)}
+                    {formatRupees(price * qty)}
                   </strong>
                 </div>
               );

@@ -10,10 +10,13 @@ import type {
   SpiceLevel,
 } from "@/data/products";
 import { type UserRole } from "@/lib/auth";
+import { deleteImagesFromCloudinary } from "@/lib/cloudinary";
 
 declare global {
   var __keralaBitesPool: Pool | undefined;
   var __keralaBitesSchemaReady: Promise<void> | undefined;
+  var __keralaBitesCategoryVarcharReady: Promise<void> | undefined;
+  var __keralaBitesProductDraftReady: Promise<void> | undefined;
 }
 
 export function isDatabaseConfigured(): boolean {
@@ -103,6 +106,7 @@ export function getPool(): Pool {
       connectionLimit: 10,
       maxIdle: 3,
       idleTimeout: 30000,
+      connectTimeout: 20000,
       enableKeepAlive: true,
       keepAliveInitialDelay: 10000,
       queueLimit: 0,
@@ -151,7 +155,7 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           name VARCHAR(160) NOT NULL,
           subtitle VARCHAR(200) NOT NULL,
           description TEXT NOT NULL,
-          category ENUM('chips', 'jars', 'sweets') NOT NULL DEFAULT 'chips',
+          category VARCHAR(80) NOT NULL DEFAULT 'chips',
           spice_level ENUM('mild', 'medium', 'fiery', 'sweet') NOT NULL DEFAULT 'mild',
           weight_label VARCHAR(40) NOT NULL,
           price_inr INT UNSIGNED NOT NULL,
@@ -384,6 +388,14 @@ export async function ensureSchemaAndSeed(): Promise<void> {
           KEY idx_hero_highlights_active_order (is_active, sort_order)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
+
+      try {
+        await pool.query(
+          "ALTER TABLE products MODIFY COLUMN category VARCHAR(80) NOT NULL DEFAULT 'chips'",
+        );
+      } catch {
+        // Ignore if already migrated or lacking ALTER privilege
+      }
     })().catch((err) => {
       globalThis.__keralaBitesSchemaReady = undefined;
       throw err;
@@ -391,6 +403,34 @@ export async function ensureSchemaAndSeed(): Promise<void> {
   }
 
   await globalThis.__keralaBitesSchemaReady;
+
+  if (!globalThis.__keralaBitesCategoryVarcharReady) {
+    globalThis.__keralaBitesCategoryVarcharReady = (async () => {
+      try {
+        await getPool().query(
+          "ALTER TABLE products MODIFY COLUMN category VARCHAR(80) NOT NULL DEFAULT 'chips'",
+        );
+      } catch {
+        // Ignore if already migrated or lacking ALTER privilege
+      }
+    })();
+  }
+
+  await globalThis.__keralaBitesCategoryVarcharReady;
+
+  if (!globalThis.__keralaBitesProductDraftReady) {
+    globalThis.__keralaBitesProductDraftReady = (async () => {
+      try {
+        await getPool().query(
+          "ALTER TABLE products ADD COLUMN is_draft TINYINT(1) NOT NULL DEFAULT 0 AFTER is_featured",
+        );
+      } catch {
+        // Ignore if column already exists or lacking ALTER privilege
+      }
+    })();
+  }
+
+  await globalThis.__keralaBitesProductDraftReady;
 }
 
 type ProductRow = RowDataPacket & {
@@ -411,6 +451,7 @@ type ProductRow = RowDataPacket & {
   images?: string | null;
   stock: number;
   is_featured: number;
+  is_draft?: number;
   ingredients: string;
 };
 
@@ -487,6 +528,7 @@ function mapProductRow(
     variants: resolvedVariants,
     stock: row.stock,
     isFeatured: Boolean(row.is_featured),
+    isDraft: Boolean(row.is_draft),
     ingredients: row.ingredients,
   };
 }
@@ -521,13 +563,16 @@ async function hydrateProductVariants(
 }
 
 /** Fetches products strictly from MySQL. */
-export async function getCatalogProducts(): Promise<Product[]> {
+export async function getCatalogProducts(options?: {
+  includeDrafts?: boolean;
+}): Promise<Product[]> {
   if (!isDatabaseConfigured()) return [];
   await ensureSchemaAndSeed();
   const pool = getPool();
-  const [rows] = await pool.query<ProductRow[]>(
-    "SELECT * FROM products ORDER BY id ASC",
-  );
+  const sql = options?.includeDrafts
+    ? "SELECT * FROM products ORDER BY id ASC"
+    : "SELECT * FROM products WHERE is_draft = 0 ORDER BY id ASC";
+  const [rows] = await pool.query<ProductRow[]>(sql);
   return hydrateProductVariants(pool, rows);
 }
 
@@ -538,7 +583,7 @@ export async function getProductBySlugFromDb(
   await ensureSchemaAndSeed();
   const pool = getPool();
   const [rows] = await pool.query<ProductRow[]>(
-    "SELECT * FROM products WHERE slug = ? LIMIT 1",
+    "SELECT * FROM products WHERE slug = ? AND is_draft = 0 LIMIT 1",
     [slug],
   );
   if (!rows[0]) return undefined;
@@ -645,6 +690,7 @@ export type NewOrderRecord = {
     productName: string;
     productSubtitle: string;
     productImage: string;
+    weightLabel?: string;
     unitPriceInr: number;
     quantity: number;
     lineTotalInr: number;
@@ -710,6 +756,12 @@ export async function createOrderInDb(order: NewOrderRecord): Promise<number> {
       );
 
       if (order.paymentMethod === "cod") {
+        if (item.weightLabel) {
+          await conn.query(
+            "UPDATE product_variants SET stock = GREATEST(0, stock - ?) WHERE product_id = ? AND weight_label = ?",
+            [item.quantity, item.productId, item.weightLabel],
+          );
+        }
         await conn.query(
           "UPDATE products SET stock = GREATEST(0, stock - ?) WHERE id = ?",
           [item.quantity, item.productId],
@@ -802,6 +854,7 @@ export type OrderWithItems = {
     productName: string;
     productSubtitle: string;
     productImage: string;
+    weightLabel?: string;
     unitPriceInr: number;
     quantity: number;
     lineTotalInr: number;
@@ -1370,6 +1423,7 @@ export type AdminProductInput = {
   variants?: ProductVariant[];
   stock: number;
   isFeatured: boolean;
+  isDraft?: boolean;
   ingredients: string;
 };
 
@@ -1483,8 +1537,8 @@ export async function createProductInDb(
 
   const [res] = await pool.query<ResultSetHeader>(
     `INSERT INTO products
-      (slug, name, subtitle, description, category, spice_level, weight_label, price_inr, compare_at_inr, badge, accent, image, images, stock, is_featured, ingredients)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (slug, name, subtitle, description, category, spice_level, weight_label, price_inr, compare_at_inr, badge, accent, image, images, stock, is_featured, is_draft, ingredients)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       slug,
       input.name.trim(),
@@ -1501,6 +1555,7 @@ export async function createProductInDb(
       normalizedImages.length > 0 ? JSON.stringify(normalizedImages) : null,
       totalStock,
       input.isFeatured ? 1 : 0,
+      input.isDraft ? 1 : 0,
       input.ingredients.trim(),
     ],
   );
@@ -1540,11 +1595,26 @@ export async function updateProductInDb(
     normalizedImages.unshift(primaryImage);
   }
 
+  const [prevRows] = await pool.query<RowDataPacket[]>(
+    "SELECT image, images FROM products WHERE id = ? LIMIT 1",
+    [id],
+  );
+  const oldUrls: string[] = [];
+  if (prevRows[0]) {
+    if (prevRows[0].image) oldUrls.push(String(prevRows[0].image));
+    oldUrls.push(
+      ...parseImagesColumn(
+        prevRows[0].images as string | null | undefined,
+        String(prevRows[0].image ?? ""),
+      ),
+    );
+  }
+
   await pool.query(
     `UPDATE products
      SET name = ?, subtitle = ?, description = ?, category = ?, spice_level = ?,
          weight_label = ?, price_inr = ?, compare_at_inr = ?,
-         image = ?, images = ?, stock = ?, is_featured = ?, ingredients = ?
+         image = ?, images = ?, stock = ?, is_featured = ?, is_draft = ?, ingredients = ?
      WHERE id = ?`,
     [
       input.name.trim(),
@@ -1559,11 +1629,17 @@ export async function updateProductInDb(
       normalizedImages.length > 0 ? JSON.stringify(normalizedImages) : null,
       totalStock,
       input.isFeatured ? 1 : 0,
+      input.isDraft ? 1 : 0,
       input.ingredients.trim(),
       id,
     ],
   );
   await syncProductVariantsInDb(pool, id, variants);
+
+  const removedUrls = oldUrls.filter((u) => !normalizedImages.includes(u));
+  if (removedUrls.length > 0) {
+    await deleteImagesFromCloudinary(removedUrls);
+  }
 
   const [rows] = await pool.query<ProductRow[]>(
     "SELECT * FROM products WHERE id = ? LIMIT 1",
@@ -1578,10 +1654,24 @@ export async function deleteProductInDb(id: number): Promise<boolean> {
   if (!isDatabaseConfigured()) return false;
   await ensureSchemaAndSeed();
   const pool = getPool();
+  const [prevRows] = await pool.query<RowDataPacket[]>(
+    "SELECT image, images FROM products WHERE id = ? LIMIT 1",
+    [id],
+  );
   const [res] = await pool.query<ResultSetHeader>(
     "DELETE FROM products WHERE id = ?",
     [id],
   );
+  if (res.affectedRows > 0 && prevRows[0]) {
+    const urls = [
+      String(prevRows[0].image ?? ""),
+      ...parseImagesColumn(
+        prevRows[0].images as string | null | undefined,
+        String(prevRows[0].image ?? ""),
+      ),
+    ];
+    await deleteImagesFromCloudinary(urls);
+  }
   return res.affectedRows > 0;
 }
 
@@ -1738,10 +1828,17 @@ export async function deleteSiteContentInDb(id: number): Promise<boolean> {
   if (!isDatabaseConfigured()) return false;
   await ensureSchemaAndSeed();
   const pool = getPool();
+  const [prevRows] = await pool.query<RowDataPacket[]>(
+    "SELECT image FROM site_content WHERE id = ? LIMIT 1",
+    [id],
+  );
   const [res] = await pool.query<ResultSetHeader>(
     "DELETE FROM site_content WHERE id = ?",
     [id],
   );
+  if (res.affectedRows > 0 && prevRows[0]?.image) {
+    await deleteImagesFromCloudinary([String(prevRows[0].image)]);
+  }
   return res.affectedRows > 0;
 }
 

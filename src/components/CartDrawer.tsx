@@ -2,26 +2,25 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { formatRupees, type Product } from "@/data/products";
+import type { CartLine } from "@/context/CartContext";
+import { formatRupees } from "@/data/products";
 import { FREE_SHIPPING_THRESHOLD_INR, type OrderTotals } from "@/lib/pricing";
 import { Icon } from "./Icon";
 import { SnackImage } from "./SnackImage";
 
 type CartDrawerProps = {
   open: boolean;
-  cart: Record<number, number>;
-  items: Product[];
+  lines: CartLine[];
   cartCount: number;
   totals: OrderTotals;
   onClose: () => void;
-  onUpdateQuantity: (id: number, delta: number) => void;
-  onRemoveItem: (id: number) => void;
+  onUpdateQuantity: (key: string, delta: number) => void;
+  onRemoveItem: (key: string) => void;
 };
 
 export function CartDrawer({
   open,
-  cart,
-  items,
+  lines,
   cartCount,
   totals,
   onClose,
@@ -83,7 +82,7 @@ export function CartDrawer({
           </button>
         </div>
 
-        {items.length > 0 ? (
+        {lines.length > 0 ? (
           <>
             <div className="border-b border-[rgba(21,59,39,0.22)] py-3">
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.06em] text-ink">
@@ -100,11 +99,11 @@ export function CartDrawer({
             </div>
 
             <div className="flex-1 overflow-auto pr-[5px]">
-              {items.map((product) => {
-                const quantity = cart[product.id] ?? 0;
+              {lines.map((line) => {
+                const { product, quantity, weightLabel, price, key } = line;
                 return (
                   <div
-                    key={product.id}
+                    key={key}
                     className="grid grid-cols-[90px_1fr_auto] items-center gap-[15px] border-b border-[rgba(21,59,39,0.22)] py-5"
                   >
                     <Link
@@ -129,13 +128,13 @@ export function CartDrawer({
                         {product.name}
                       </Link>
                       <p className="mt-1 mb-3 text-sm text-muted">
-                        {product.subtitle}
+                        {weightLabel}
                       </p>
                       <div className="flex w-[88px] items-center justify-between border border-[rgba(21,59,39,0.22)]">
                         <button
                           type="button"
-                          onClick={() => onUpdateQuantity(product.id, -1)}
-                          aria-label={`Remove one ${product.name}, ${product.subtitle}`}
+                          onClick={() => onUpdateQuantity(key, -1)}
+                          aria-label={`Remove one ${product.name}, ${weightLabel}`}
                           className="border-0 bg-transparent p-[7px] text-ink"
                         >
                           <Icon name="minus" size={15} />
@@ -145,8 +144,8 @@ export function CartDrawer({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onUpdateQuantity(product.id, 1)}
-                          aria-label={`Add one ${product.name}, ${product.subtitle}`}
+                          onClick={() => onUpdateQuantity(key, 1)}
+                          aria-label={`Add one ${product.name}, ${weightLabel}`}
                           className="border-0 bg-transparent p-[7px] text-ink"
                         >
                           <Icon name="plus" size={15} />
@@ -157,15 +156,15 @@ export function CartDrawer({
                     <div className="flex flex-col items-end justify-between self-stretch py-0.5">
                       <button
                         type="button"
-                        onClick={() => onRemoveItem(product.id)}
-                        aria-label={`Delete ${product.name}, ${product.subtitle} from bag`}
+                        onClick={() => onRemoveItem(key)}
+                        aria-label={`Delete ${product.name}, ${weightLabel} from bag`}
                         title="Remove item"
                         className="border-0 bg-transparent p-1 text-muted transition-colors hover:text-ink"
                       >
                         <Icon name="trash" size={15} />
                       </button>
                       <strong className="text-xs font-bold text-ink">
-                        {formatRupees(product.price * quantity)}
+                        {formatRupees(price * quantity)}
                       </strong>
                     </div>
                   </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { SnackImage } from "@/components/SnackImage";
 import {
   formatRupees,
@@ -8,7 +8,11 @@ import {
   type ProductCategory,
   type SpiceLevel,
 } from "@/data/products";
-import type { AdminWeightLabelRecord } from "@/lib/admin-db";
+import type {
+  AdminCategoryRecord,
+  AdminWeightLabelRecord,
+} from "@/lib/admin-db";
+import { compressProductImageIfNeeded } from "@/lib/image-compress";
 import { AdminStatCard } from "./charts";
 import { TableRowsSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
@@ -28,6 +32,7 @@ import {
 type ProductsSectionProps = {
   products: Product[];
   weights: AdminWeightLabelRecord[];
+  categories: AdminCategoryRecord[];
   loading: boolean;
   onChange: (next: Product[]) => void;
   notify: NotifyFn;
@@ -51,15 +56,19 @@ type ProductDraft = {
   variants: VariantDraft[];
   images: [string, string, string];
   isFeatured: boolean;
+  isDraft: boolean;
   ingredients: string;
 };
 
-function makeEmptyDraft(defaultWeight: string): ProductDraft {
+function makeEmptyDraft(
+  defaultWeight: string,
+  defaultCategory: string,
+): ProductDraft {
   return {
     name: "",
     subtitle: "",
     description: "",
-    category: "chips",
+    category: defaultCategory,
     spiceLevel: "mild",
     variants: [
       {
@@ -71,6 +80,7 @@ function makeEmptyDraft(defaultWeight: string): ProductDraft {
     ],
     images: ["", "", ""],
     isFeatured: false,
+    isDraft: false,
     ingredients: "",
   };
 }
@@ -112,6 +122,7 @@ function toDraft(p: Product): ProductDraft {
     variants: variantList,
     images: imageSlots,
     isFeatured: p.isFeatured,
+    isDraft: Boolean(p.isDraft),
     ingredients: p.ingredients,
   };
 }
@@ -119,10 +130,22 @@ function toDraft(p: Product): ProductDraft {
 export function ProductsSection({
   products,
   weights,
+  categories,
   loading,
   onChange,
   notify,
 }: ProductsSectionProps) {
+  const categoryOptions = useMemo(() => {
+    const active = categories.filter((c) => c.isActive);
+    if (active.length > 0) {
+      return active.map((c) => ({ slug: c.slug, name: c.name }));
+    }
+    return [
+      { slug: "chips", name: "Chips" },
+      { slug: "jars", name: "Jars" },
+      { slug: "sweets", name: "Sweets" },
+    ];
+  }, [categories]);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [draft, setDraft] = useState<ProductDraft | null>(null);
@@ -131,6 +154,7 @@ export function ProductsSection({
   const [uploadingSlot, setUploadingSlot] = useState<number | null>(null);
   const modalUploading = uploadingSlot !== null;
   const [deleting, setDeleting] = useState(false);
+  const sessionUploadsRef = useRef<Set<string>>(new Set());
 
   const activeWeights = useMemo(
     () => weights.filter((w) => w.isActive),
@@ -169,8 +193,10 @@ export function ProductsSection({
     if (!file || !draft) return;
     setUploadingSlot(slotIndex);
     try {
+      const { file: uploadFile, compressed } =
+        await compressProductImageIfNeeded(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", uploadFile);
       const res = await fetch("/api/admin/upload", {
         method: "POST",
         body: form,
@@ -179,18 +205,45 @@ export function ProductsSection({
       if (!res.ok || !data.url) {
         notify("error", data.error || `Failed to upload "${file.name}".`);
       } else {
+        sessionUploadsRef.current.add(data.url);
         setDraft((prev) => {
           if (!prev) return prev;
           const next: [string, string, string] = [...prev.images];
           next[slotIndex] = data.url!;
           return { ...prev, images: next };
         });
-        notify("success", "Image uploaded to Cloudinary.");
+        if (compressed) {
+          const beforeMb = (file.size / (1024 * 1024)).toFixed(2);
+          const afterMb = (uploadFile.size / (1024 * 1024)).toFixed(2);
+          notify(
+            "success",
+            `Compressed (${beforeMb} MB → ${afterMb} MB) and uploaded to Cloudinary.`,
+          );
+        } else {
+          notify("success", "Image uploaded to Cloudinary.");
+        }
       }
     } catch {
       notify("error", "Network error while uploading image.");
     } finally {
       setUploadingSlot(null);
+    }
+  };
+
+  const handleRemoveSlotImage = async (slotIndex: number, url: string) => {
+    setDraft((d) => {
+      if (!d) return d;
+      const next: [string, string, string] = [...d.images];
+      next[slotIndex] = "";
+      return { ...d, images: next };
+    });
+    if (sessionUploadsRef.current.has(url)) {
+      sessionUploadsRef.current.delete(url);
+      await fetch("/api/admin/upload", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      }).catch(() => {});
     }
   };
 
@@ -238,9 +291,12 @@ export function ProductsSection({
     });
   };
 
-  const handleSave = async (e: FormEvent) => {
-    e.preventDefault();
+  const submitProduct = async (asDraft: boolean) => {
     if (!draft) return;
+    if (!draft.name.trim()) {
+      notify("error", "Product name is required.");
+      return;
+    }
 
     const validVariants = draft.variants
       .filter((v) => v.weightLabel.trim() && Number(v.salePrice) > 0)
@@ -263,7 +319,7 @@ export function ProductsSection({
       const cleanedImages = draft.images.map((u) => u.trim()).filter(Boolean);
       const payload = {
         name: draft.name.trim(),
-        subtitle: draft.subtitle.trim(),
+        subtitle: draft.subtitle.trim() || "Traditional Kerala Snack",
         description: draft.description.trim(),
         category: draft.category,
         spiceLevel: draft.spiceLevel,
@@ -275,6 +331,7 @@ export function ProductsSection({
         variants: validVariants,
         stock: totalStock,
         isFeatured: draft.isFeatured,
+        isDraft: asDraft,
         ingredients: draft.ingredients.trim(),
       };
       const isEdit = Boolean(draft.id);
@@ -300,7 +357,9 @@ export function ProductsSection({
         setDraft(null);
         notify(
           "success",
-          `Product "${data.product.name}" (${data.product.productCode}) ${isEdit ? "updated" : "created"}.`,
+          asDraft
+            ? `Saved "${data.product.name}" (${data.product.productCode}) as Draft.`
+            : `Product "${data.product.name}" (${data.product.productCode}) ${isEdit ? "updated" : "created"}.`,
         );
       }
     } catch {
@@ -308,6 +367,11 @@ export function ProductsSection({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleSave = (e: FormEvent) => {
+    e.preventDefault();
+    void submitProduct(false);
   };
 
   const handleDeleteConfirmed = async () => {
@@ -374,9 +438,11 @@ export function ProductsSection({
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
               <option value="all">All Categories</option>
-              <option value="chips">Chips</option>
-              <option value="jars">Jars</option>
-              <option value="sweets">Sweets</option>
+              {categoryOptions.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
             </AdminSelect>
           </div>
         </div>
@@ -384,7 +450,12 @@ export function ProductsSection({
           variant="primary"
           className="shrink-0"
           onClick={() =>
-            setDraft(makeEmptyDraft(activeWeights[0]?.label ?? ""))
+            setDraft(
+              makeEmptyDraft(
+                activeWeights[0]?.label ?? "",
+                categoryOptions[0]?.slug ?? "chips",
+              ),
+            )
           }
         >
           + Add Product
@@ -404,28 +475,18 @@ export function ProductsSection({
         {draft && (
           <form onSubmit={handleSave} className="space-y-5">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <AdminField label="Product Name">
-                <AdminInput
-                  required
-                  placeholder="Enter product name"
-                  value={draft.name}
-                  onChange={(e) =>
-                    setDraft((d) => (d ? { ...d, name: e.target.value } : d))
-                  }
-                />
-              </AdminField>
-              <AdminField label="Subtitle">
-                <AdminInput
-                  required
-                  placeholder="Subtitle"
-                  value={draft.subtitle}
-                  onChange={(e) =>
-                    setDraft((d) =>
-                      d ? { ...d, subtitle: e.target.value } : d,
-                    )
-                  }
-                />
-              </AdminField>
+              <div className="md:col-span-2">
+                <AdminField label="Product Name">
+                  <AdminInput
+                    required
+                    placeholder="Enter product name"
+                    value={draft.name}
+                    onChange={(e) =>
+                      setDraft((d) => (d ? { ...d, name: e.target.value } : d))
+                    }
+                  />
+                </AdminField>
+              </div>
               <AdminField label="Category">
                 <AdminSelect
                   value={draft.category}
@@ -437,9 +498,14 @@ export function ProductsSection({
                     )
                   }
                 >
-                  <option value="chips">Chips</option>
-                  <option value="jars">Jars</option>
-                  <option value="sweets">Sweets</option>
+                  {categoryOptions.map((c) => (
+                    <option key={c.slug} value={c.slug}>
+                      {c.name}
+                    </option>
+                  ))}
+                  {!categoryOptions.some((c) => c.slug === draft.category) && (
+                    <option value={draft.category}>{draft.category}</option>
+                  )}
                 </AdminSelect>
               </AdminField>
               <AdminField label="Spice Level">
@@ -589,14 +655,7 @@ export function ProductsSection({
                             type="button"
                             disabled={modalUploading}
                             onClick={() =>
-                              setDraft((d) => {
-                                if (!d) return d;
-                                const next: [string, string, string] = [
-                                  ...d.images,
-                                ];
-                                next[slot.index] = "";
-                                return { ...d, images: next };
-                              })
+                              void handleRemoveSlotImage(slot.index, url)
                             }
                             aria-label={`Remove ${slot.label}`}
                             className="cursor-pointer rounded-none px-1.5 py-0.5 text-[10px] font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
@@ -695,13 +754,21 @@ export function ProductsSection({
                 />
                 Featured on Homepage (Signature section)
               </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <AdminButton
                   variant="secondary"
                   disabled={saving || modalUploading}
                   onClick={() => setDraft(null)}
                 >
                   Cancel
+                </AdminButton>
+                <AdminButton
+                  type="button"
+                  variant="secondary"
+                  disabled={saving || modalUploading}
+                  onClick={() => void submitProduct(true)}
+                >
+                  {saving ? "Saving..." : "Save as Draft"}
                 </AdminButton>
                 <AdminButton
                   type="submit"
@@ -711,7 +778,9 @@ export function ProductsSection({
                   {saving
                     ? "Saving..."
                     : draft.id
-                      ? "Save Changes"
+                      ? draft.isDraft
+                        ? "Publish Product"
+                        : "Save Changes"
                       : "Create Product"}
                 </AdminButton>
               </div>
@@ -769,6 +838,9 @@ export function ProductsSection({
                             <p className="font-semibold text-ink">
                               {product.name}
                             </p>
+                            {product.isDraft && (
+                              <AdminBadge tone="yellow">Draft</AdminBadge>
+                            )}
                             <p className="truncate text-muted">
                               {product.subtitle}
                             </p>

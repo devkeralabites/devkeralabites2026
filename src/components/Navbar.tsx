@@ -10,7 +10,6 @@ import { formatRupees } from "@/data/products";
 import type { SiteContentItem } from "@/lib/db";
 import { Icon } from "./Icon";
 import { SnackImage } from "./SnackImage";
-import { openTrackOrderModal } from "./TrackOrderModal";
 
 type NavbarProps = {
   cartCount: number;
@@ -23,6 +22,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Home" },
   { href: "/shop", label: "Shop snacks" },
   { href: "/story", label: "Our story" },
+  { href: "/contact", label: "Contact" },
 ];
 
 const SEARCH_PLACEHOLDERS = [
@@ -125,23 +125,6 @@ export function Navbar({
             </Link>
           );
         })}
-        <button
-          type="button"
-          onClick={() => openTrackOrderModal()}
-          className="border-0 bg-transparent p-0 font-display text-[17px] font-extrabold uppercase tracking-[0.06em] text-ink/70 transition-opacity duration-200 hover:opacity-55"
-        >
-          Track order
-        </button>
-        <Link
-          href="/contact"
-          className={`transition-opacity duration-200 hover:opacity-55 ${
-            pathname === "/contact" || pathname?.startsWith("/contact/")
-              ? "text-[#091b12]"
-              : "text-ink/70"
-          }`}
-        >
-          Contact
-        </Link>
       </nav>
 
       <div className="flex items-center gap-3 justify-self-end md:gap-5">
