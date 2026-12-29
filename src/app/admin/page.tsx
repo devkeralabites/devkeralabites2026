@@ -170,14 +170,17 @@ export default function AdminPage() {
             const data = (await res.json()) as {
               products?: Product[];
               weights?: AdminWeightLabelRecord[];
+              categories?: AdminCategoryRecord[];
             };
             setCache((prev) => ({
               ...prev,
               products: data.products ?? [],
               weights: data.weights ?? prev.weights,
+              categories: data.categories ?? prev.categories,
             }));
             markKeyLoaded(key);
             if (data.weights) markKeyLoaded("weights");
+            if (data.categories) markKeyLoaded("categories");
           }
         } else if (key === "weights") {
           const res = await fetch("/api/admin/weights", { cache: "no-store" });
@@ -406,6 +409,7 @@ export default function AdminPage() {
             <ProductsSection
               products={cache.products}
               weights={cache.weights}
+              categories={cache.categories}
               loading={loadingKeys.products}
               onChange={(products) =>
                 setCache((prev) => ({ ...prev, products }))

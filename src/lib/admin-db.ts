@@ -1,5 +1,6 @@
 import type { ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { UserRole } from "@/lib/auth";
+import { deleteImagesFromCloudinary } from "@/lib/cloudinary";
 import { ensureSchemaAndSeed, getPool, isDatabaseConfigured } from "@/lib/db";
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -759,6 +760,10 @@ export async function updateHeroHighlightInDb(
   if (!isDatabaseConfigured()) return null;
   await ensureSchemaAndSeed();
   const pool = getPool();
+  const [prevRows] = await pool.query<RowDataPacket[]>(
+    "SELECT image FROM hero_highlights WHERE id = ? LIMIT 1",
+    [id],
+  );
   const name = input.name.trim();
   const image = input.image.trim();
   const sortOrder = Math.max(0, Math.round(input.sortOrder ?? 0));
@@ -768,6 +773,10 @@ export async function updateHeroHighlightInDb(
     [name, image, sortOrder, isActive ? 1 : 0, id],
   );
   if (res.affectedRows === 0) return null;
+  const oldImage = prevRows[0]?.image ? String(prevRows[0].image) : "";
+  if (oldImage && oldImage !== image) {
+    await deleteImagesFromCloudinary([oldImage]);
+  }
   return { id, name, image, sortOrder, isActive };
 }
 
@@ -775,10 +784,17 @@ export async function deleteHeroHighlightInDb(id: number): Promise<boolean> {
   if (!isDatabaseConfigured()) return false;
   await ensureSchemaAndSeed();
   const pool = getPool();
+  const [prevRows] = await pool.query<RowDataPacket[]>(
+    "SELECT image FROM hero_highlights WHERE id = ? LIMIT 1",
+    [id],
+  );
   const [res] = await pool.query<ResultSetHeader>(
     "DELETE FROM hero_highlights WHERE id = ?",
     [id],
   );
+  if (res.affectedRows > 0 && prevRows[0]?.image) {
+    await deleteImagesFromCloudinary([String(prevRows[0].image)]);
+  }
   return res.affectedRows > 0;
 }
 

@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { getWeightLabelsFromDb } from "@/lib/admin-db";
+import {
+  getCategoriesAdminFromDb,
+  getWeightLabelsFromDb,
+} from "@/lib/admin-db";
 import { getSession } from "@/lib/auth";
 import {
   createProductInDb,
@@ -29,11 +32,12 @@ export async function GET() {
   const authError = await requireAdmin();
   if (authError) return authError;
 
-  const [products, weights] = await Promise.all([
-    getCatalogProducts(),
+  const [products, weights, categories] = await Promise.all([
+    getCatalogProducts({ includeDrafts: true }),
     getWeightLabelsFromDb(),
+    getCategoriesAdminFromDb(),
   ]);
-  return NextResponse.json({ products, weights });
+  return NextResponse.json({ products, weights, categories });
 }
 
 export async function POST(request: Request) {
@@ -68,6 +72,7 @@ export async function POST(request: Request) {
       variants: Array.isArray(body.variants) ? body.variants : undefined,
       stock: Number(body.stock ?? 0),
       isFeatured: Boolean(body.isFeatured),
+      isDraft: Boolean(body.isDraft),
       ingredients: body.ingredients || "",
     });
     return NextResponse.json({ product }, { status: 201 });

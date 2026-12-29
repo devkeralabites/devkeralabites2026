@@ -1,4 +1,4 @@
-export type ProductCategory = "chips" | "jars" | "sweets";
+export type ProductCategory = string;
 export type SpiceLevel = "mild" | "medium" | "fiery" | "sweet";
 
 export type ProductVariant = {
@@ -28,6 +28,7 @@ export type Product = {
   badge?: string;
   stock: number;
   isFeatured: boolean;
+  isDraft?: boolean;
   ingredients: string;
 };
 

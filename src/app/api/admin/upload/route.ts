@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import {
+  deleteImageFromCloudinary,
   isCloudinaryConfigured,
   uploadImageToCloudinary,
 } from "@/lib/cloudinary";
@@ -87,6 +88,36 @@ export async function POST(request: Request) {
         error:
           err instanceof Error ? err.message : "Failed to upload to Cloudinary.",
       },
+      { status: 500 },
+    );
+  }
+}
+
+export async function DELETE(request: Request) {
+  try {
+    const session = await getSession("admin");
+    if (!session) {
+      return NextResponse.json(
+        { error: "Admin authentication required." },
+        { status: 401 },
+      );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as { url?: string };
+    const url = body.url?.trim();
+    if (!url) {
+      return NextResponse.json(
+        { error: "Image URL is required." },
+        { status: 400 },
+      );
+    }
+
+    const deleted = await deleteImageFromCloudinary(url);
+    return NextResponse.json({ ok: true, deleted });
+  } catch (err) {
+    console.error("[admin/upload DELETE]", err);
+    return NextResponse.json(
+      { error: "Failed to delete image from Cloudinary." },
       { status: 500 },
     );
   }

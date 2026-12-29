@@ -29,8 +29,7 @@ export function StoreShell({
   const footerLogo = siteContent.byKey.footer_logo;
   const announcement = siteContent.byKey.announcement_bar;
   const {
-    cart,
-    cartItems,
+    cartLines,
     cartCount,
     totals,
     cartOpen,
@@ -84,8 +83,7 @@ export function StoreShell({
 
       <CartDrawer
         open={cartOpen}
-        cart={cart}
-        items={cartItems}
+        lines={cartLines}
         cartCount={cartCount}
         totals={totals}
         onClose={() => setCartOpen(false)}

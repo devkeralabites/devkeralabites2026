@@ -100,31 +100,36 @@ export function ProductDetailClient({
           </div>
         </div>
 
-        <div className="flex flex-col justify-center bg-paper px-5 py-10 md:px-0 md:py-16">
-          <div className="mb-3 flex flex-wrap items-center gap-3">
+        <div className="flex flex-col justify-center bg-paper px-5 py-8 md:px-0 md:py-12">
+          <div className="mb-3 flex flex-wrap items-center gap-2.5">
             <span className="text-[11px] font-extrabold uppercase tracking-[0.18em] text-green">
               {product.category === "chips"
                 ? "Kerala Banana Chips"
                 : product.category === "jars"
                   ? "Snack Jar Collection"
-                  : "Traditional Sweets"}
-            </span>
-            <span className="rounded-full bg-light-green px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-ink">
-              {activeVariant.stock > 0 ? "In stock" : "Out of stock"}
+                  : product.category === "sweets"
+                    ? "Traditional Sweets"
+                    : product.category.replace(/-/g, " ")}
             </span>
             <span className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-muted">
-              Code: {product.productCode}
+              · {product.productCode}
+            </span>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] ${
+                activeVariant.stock > 0
+                  ? "bg-light-green text-ink"
+                  : "bg-red-100 text-red-700"
+              }`}
+            >
+              {activeVariant.stock > 0 ? "In stock" : "Out of stock"}
             </span>
           </div>
 
-          <h1 className="font-display text-[clamp(44px,6vw,74px)] font-black uppercase leading-[0.92] tracking-[-0.04em] text-ink">
+          <h1 className="font-display text-[clamp(42px,5.5vw,68px)] font-black uppercase leading-[0.92] tracking-[-0.04em] text-ink">
             {product.name}
           </h1>
-          <p className="mt-2 text-base font-medium text-muted">
-            {product.subtitle}
-          </p>
 
-          <div className="mt-6 flex items-baseline gap-3">
+          <div className="mt-4 flex flex-wrap items-baseline gap-3 border-b border-[rgba(21,59,39,0.16)] pb-5">
             <strong className="font-display text-4xl font-black text-ink">
               {formatRupees(activeVariant.price)}
             </strong>
@@ -138,102 +143,114 @@ export function ProductDetailClient({
             </span>
           </div>
 
-          {variants.length > 1 && (
-            <div className="mt-5">
-              <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">
-                Select Pack Weight
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {variants.map((v, idx) => {
-                  const selected = idx === activeVariantIdx;
-                  return (
-                    <button
-                      key={v.weightLabel}
-                      type="button"
-                      onClick={() => setActiveVariantIdx(idx)}
-                      className={`cursor-pointer border-2 px-3.5 py-2 text-xs font-extrabold uppercase tracking-[0.06em] transition-colors ${
-                        selected
-                          ? "border-ink bg-green text-white shadow-[3px_3px_0_var(--ink)]"
-                          : "border-ink/30 bg-white text-ink hover:border-ink"
-                      }`}
-                    >
-                      {v.weightLabel} · {formatRupees(v.price)}
-                    </button>
-                  );
-                })}
-              </div>
+          <div className="mt-5">
+            <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.14em] text-muted">
+              Pack Weight
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {variants.map((v, idx) => {
+                const selected = idx === activeVariantIdx;
+                return (
+                  <button
+                    key={v.weightLabel}
+                    type="button"
+                    onClick={() => setActiveVariantIdx(idx)}
+                    className={`cursor-pointer border px-3.5 py-2 text-xs font-extrabold uppercase tracking-[0.06em] transition-colors ${
+                      selected
+                        ? "border-ink bg-ink text-white"
+                        : "border-ink/30 bg-white text-ink hover:border-ink"
+                    }`}
+                  >
+                    {v.weightLabel} · {formatRupees(v.price)}
+                  </button>
+                );
+              })}
             </div>
+          </div>
+
+          {product.description && (
+            <p className="mt-5 max-w-xl text-sm leading-relaxed text-ink/90 md:text-base">
+              {product.description}
+            </p>
           )}
 
-          <p className="mt-6 max-w-xl text-base leading-relaxed text-ink">
-            {product.description}
-          </p>
+          <div className="mt-6 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-13 shrink-0 items-center border border-ink bg-cream">
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                  className="flex h-full w-11 items-center justify-center border-0 bg-transparent text-ink hover:bg-yellow"
+                >
+                  <Icon name="minus" size={16} />
+                </button>
+                <span className="w-9 text-center text-sm font-extrabold text-ink">
+                  {quantity}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setQuantity((q) => Math.min(20, q + 1))}
+                  aria-label="Increase quantity"
+                  className="flex h-full w-11 items-center justify-center border-0 bg-transparent text-ink hover:bg-yellow"
+                >
+                  <Icon name="plus" size={16} />
+                </button>
+              </div>
 
-          <div className="mt-8 flex flex-wrap items-center gap-4">
-            <div className="flex h-14 items-center border border-ink bg-cream">
               <button
                 type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                aria-label="Decrease quantity"
-                className="flex h-full w-12 items-center justify-center border-0 bg-transparent text-ink hover:bg-yellow"
+                disabled={activeVariant.stock === 0}
+                onClick={() => addToCart(selectedProduct, quantity, true)}
+                className="inline-flex min-h-13 flex-1 items-center justify-center gap-3 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)] disabled:cursor-not-allowed disabled:opacity-55"
               >
-                <Icon name="minus" size={16} />
-              </button>
-              <span className="w-10 text-center text-sm font-extrabold text-ink">
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.min(20, q + 1))}
-                aria-label="Increase quantity"
-                className="flex h-full w-12 items-center justify-center border-0 bg-transparent text-ink hover:bg-yellow"
-              >
-                <Icon name="plus" size={16} />
+                {activeVariant.stock === 0
+                  ? "Out of stock"
+                  : `Add to bag · ${formatRupees(activeVariant.price * quantity)}`}
+                <Icon name="plus" size={18} className="brightness-0 invert" />
               </button>
             </div>
 
             <button
               type="button"
-              onClick={() => addToCart(selectedProduct, quantity, true)}
-              className="inline-flex min-h-14 flex-1 items-center justify-center gap-4 bg-green px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-white shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
-            >
-              Add to bag · {formatRupees(activeVariant.price * quantity)}
-              <Icon name="plus" size={18} className="brightness-0 invert" />
-            </button>
-
-            <button
-              type="button"
+              disabled={activeVariant.stock === 0}
               onClick={handleBuyNow}
-              className="inline-flex min-h-14 w-full items-center justify-center gap-3 border-2 border-ink bg-yellow px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)]"
+              className="inline-flex min-h-13 w-full items-center justify-center gap-3 border-2 border-ink bg-yellow px-6 font-sans text-xs font-extrabold uppercase tracking-[0.08em] text-ink shadow-[5px_5px_0_var(--ink)] transition-all duration-200 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[7px_7px_0_var(--ink)] disabled:cursor-not-allowed disabled:opacity-55"
             >
               Buy now
               <Icon name="arrow" size={18} />
             </button>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-3 border-t border-[rgba(21,59,39,0.22)] pt-7 text-sm">
-            <div className="flex justify-between gap-4 border-b border-[rgba(21,59,39,0.12)] pb-3">
-              <span className="font-bold uppercase tracking-[0.08em] text-muted">
-                Flavor Profile
-              </span>
-              <span className="font-bold text-ink">
-                {SPICE_LABELS[product.spiceLevel]}
-              </span>
+          <div className="mt-8 border-t border-[rgba(21,59,39,0.2)] pt-5">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="border border-ink/15 bg-cream/60 p-3.5">
+                <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                  Flavor Profile
+                </span>
+                <span className="mt-1 block text-xs font-bold text-ink md:text-sm">
+                  {SPICE_LABELS[product.spiceLevel]}
+                </span>
+              </div>
+              <div className="border border-ink/15 bg-cream/60 p-3.5">
+                <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                  Pack Weight
+                </span>
+                <span className="mt-1 block text-xs font-bold text-ink md:text-sm">
+                  {activeVariant.weightLabel}
+                </span>
+              </div>
             </div>
-            <div className="flex justify-between gap-4 border-b border-[rgba(21,59,39,0.12)] pb-3">
-              <span className="font-bold uppercase tracking-[0.08em] text-muted">
-                Pack Weight
-              </span>
-              <span className="font-bold text-ink">
-                {activeVariant.weightLabel}
-              </span>
-            </div>
-            <div>
-              <span className="block font-bold uppercase tracking-[0.08em] text-muted">
-                Ingredients
-              </span>
-              <p className="mt-1 text-ink">{product.ingredients}</p>
-            </div>
+            {product.ingredients && (
+              <div className="mt-3 border border-ink/15 bg-cream/60 p-3.5">
+                <span className="block text-[10px] font-extrabold uppercase tracking-[0.12em] text-muted">
+                  Ingredients
+                </span>
+                <p className="mt-1 text-xs leading-relaxed text-ink md:text-sm">
+                  {product.ingredients}
+                </p>
+              </div>
+            )}
           </div>
         </div>
       </section>
