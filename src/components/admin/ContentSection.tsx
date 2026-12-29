@@ -3,6 +3,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { SnackImage } from "@/components/SnackImage";
 import type { AdminSiteContentRecord } from "@/lib/db";
+import { compressImageIfNeeded } from "@/lib/compress-image";
 import { ContentSectionSkeleton } from "./skeletons";
 import type { NotifyFn } from "./types";
 import {
@@ -215,8 +216,9 @@ export function ContentSection({
     setModalUploading(true);
     try {
       const key = editing.contentKey || `${editing.section}_${Date.now()}`;
+      const fileToUpload = await compressImageIfNeeded(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", fileToUpload);
       form.append("publicId", key);
       const res = await fetch("/api/admin/upload", {
         method: "POST",
@@ -290,8 +292,9 @@ export function ContentSection({
   ) => {
     setUploadingKey(item.contentKey);
     try {
+      const fileToUpload = await compressImageIfNeeded(file);
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", fileToUpload);
       form.append("contentKey", item.contentKey);
       form.append("publicId", item.contentKey);
       const res = await fetch("/api/admin/upload", {
