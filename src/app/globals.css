@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;0,900;1,600;1,700;1,800;1,900&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&display=swap");
 @import "tailwindcss";
 
 @theme inline {
@@ -28,6 +29,8 @@
   --yellow: #f5c52e;
   --teal: #075432;
   --line: rgba(21, 59, 39, 0.22);
+  --font-barlow-condensed: "Barlow Condensed";
+  --font-dm-sans: "DM Sans";
 }
 
 @layer base {
@@ -151,33 +154,33 @@ main section[data-reveal="visible"] {
 @keyframes heroLetterIn {
   from {
     opacity: 0;
-    transform: translateX(-22px);
+    transform: translateY(22px);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0);
   }
 }
 
 @keyframes heroSlideLeft {
   from {
     opacity: 0;
-    transform: translateX(-28px);
+    transform: translateY(28px);
   }
   to {
     opacity: 1;
-    transform: translateX(0);
+    transform: translateY(0);
   }
 }
 
 @keyframes heroImageFade {
   from {
     opacity: 0;
-    transform: scale(1.04);
+    transform: translateY(28px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
@@ -252,11 +255,11 @@ main section[data-reveal="visible"] {
 @keyframes shopCardRtl {
   from {
     opacity: 0;
-    transform: translateX(48px) scale(0.98);
+    transform: translateY(28px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateX(0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 

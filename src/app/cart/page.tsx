@@ -11,8 +11,7 @@ import { FREE_SHIPPING_THRESHOLD_INR } from "@/lib/pricing";
 export default function CartPage() {
   const {
     products,
-    cart,
-    cartItems,
+    cartLines,
     cartCount,
     totals,
     addToCart,
@@ -42,7 +41,7 @@ export default function CartPage() {
         </h1>
       </div>
 
-      {cartItems.length > 0 ? (
+      {cartLines.length > 0 ? (
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1fr_400px]">
           <div>
             <div className="mb-6 border-2 border-ink bg-paper p-4 shadow-[4px_4px_0_var(--ink)]">
@@ -63,11 +62,11 @@ export default function CartPage() {
             </div>
 
             <div className="divide-y divide-[rgba(21,59,39,0.22)] border-y border-[rgba(21,59,39,0.22)]">
-              {cartItems.map((product) => {
-                const qty = cart[product.id] ?? 0;
+              {cartLines.map((line) => {
+                const { product, quantity: qty, weightLabel, price, key } = line;
                 return (
                   <div
-                    key={product.id}
+                    key={key}
                     className="grid grid-cols-[88px_1fr] items-center gap-4 py-5 sm:grid-cols-[110px_1fr_auto_auto]"
                   >
                     <Link
@@ -90,14 +89,14 @@ export default function CartPage() {
                         {product.name}
                       </Link>
                       <p className="mt-1 text-sm text-muted">
-                        {product.subtitle}
+                        {weightLabel}
                       </p>
                       <p className="mt-1 text-xs font-bold text-ink">
-                        {formatRupees(product.price)} each
+                        {formatRupees(price)} each
                       </p>
                       <button
                         type="button"
-                        onClick={() => removeFromCart(product.id)}
+                        onClick={() => removeFromCart(key)}
                         className="mt-2 border-0 bg-transparent p-0 text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted underline hover:text-ink"
                       >
                         Remove
@@ -107,7 +106,7 @@ export default function CartPage() {
                     <div className="flex w-[104px] items-center justify-between border border-ink bg-paper">
                       <button
                         type="button"
-                        onClick={() => updateQuantity(product.id, -1)}
+                        onClick={() => updateQuantity(key, -1)}
                         aria-label={`Decrease quantity of ${product.name}`}
                         className="p-2.5 text-ink hover:bg-yellow"
                       >
@@ -118,7 +117,7 @@ export default function CartPage() {
                       </span>
                       <button
                         type="button"
-                        onClick={() => updateQuantity(product.id, 1)}
+                        onClick={() => updateQuantity(key, 1)}
                         aria-label={`Increase quantity of ${product.name}`}
                         className="p-2.5 text-ink hover:bg-yellow"
                       >
@@ -127,7 +126,7 @@ export default function CartPage() {
                     </div>
 
                     <strong className="text-right font-display text-2xl font-black text-ink">
-                      {formatRupees(product.price * qty)}
+                      {formatRupees(price * qty)}
                     </strong>
                   </div>
                 );

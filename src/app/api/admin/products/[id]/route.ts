@@ -66,6 +66,7 @@ export async function PATCH(
       variants: Array.isArray(body.variants) ? body.variants : undefined,
       stock: Number(body.stock ?? 0),
       isFeatured: Boolean(body.isFeatured),
+      isDraft: Boolean(body.isDraft),
       ingredients: body.ingredients || "",
     });
     if (!product) {

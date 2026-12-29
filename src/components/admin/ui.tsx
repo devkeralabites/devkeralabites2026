@@ -25,7 +25,7 @@ export function AdminCard({
   );
 }
 
-type ButtonVariant = "primary" | "secondary" | "dark" | "danger";
+type ButtonVariant = "primary" | "secondary" | "dark" | "danger" | "danger-solid";
 
 const BUTTON_STYLES: Record<ButtonVariant, string> = {
   primary: "border border-green bg-green text-white hover:bg-teal",
@@ -33,6 +33,8 @@ const BUTTON_STYLES: Record<ButtonVariant, string> = {
   dark: "border border-ink bg-ink text-white hover:bg-teal",
   danger:
     "border border-red-200 bg-white text-red-600 hover:border-red-300 hover:bg-red-50",
+  "danger-solid":
+    "border border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700",
 };
 
 export function AdminButton({
@@ -219,7 +221,9 @@ export function AdminModal({
             ✕
           </button>
         </div>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="overflow-y-auto px-6 py-5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -255,10 +259,9 @@ export function AdminConfirmModal({
           Cancel
         </AdminButton>
         <AdminButton
-          variant="danger"
+          variant="danger-solid"
           disabled={loading}
           onClick={onConfirm}
-          className="border-red-600 bg-red-600 text-white hover:border-red-700 hover:bg-red-700"
         >
           {loading ? "Deleting..." : confirmLabel}
         </AdminButton>

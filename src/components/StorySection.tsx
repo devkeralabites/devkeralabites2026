@@ -46,7 +46,7 @@ export function StorySection({ content, principles }: StorySectionProps) {
       "(prefers-reduced-motion: reduce)",
     ).matches;
     if (reducedMotion) {
-      imgWrap.style.transform = "translate3d(0%, 0, 0)";
+      imgWrap.style.transform = "translate3d(0, 0, 0)";
       return;
     }
 
@@ -62,8 +62,8 @@ export function StorySection({ content, principles }: StorySectionProps) {
         1,
         Math.max(0, (startY - rect.top) / Math.max(1, startY - endY)),
       );
-      const translatePct = -100 * (1 - progress);
-      imgWrap.style.transform = `translate3d(${translatePct.toFixed(2)}%, 0, 0)`;
+      const translateY = 60 * (1 - progress);
+      imgWrap.style.transform = `translate3d(0, ${translateY.toFixed(1)}px, 0)`;
     };
 
     const onScroll = () => {
@@ -103,7 +103,7 @@ export function StorySection({ content, principles }: StorySectionProps) {
           <div
             ref={imageWrapRef}
             style={{
-              transform: "translate3d(-100%, 0, 0)",
+              transform: "translate3d(0, 60px, 0)",
             }}
             className="relative h-[min(94vw,460px)] w-[min(94vw,460px)] overflow-hidden will-change-transform md:h-[min(46vw,640px)] md:w-[min(46vw,640px)]"
           >

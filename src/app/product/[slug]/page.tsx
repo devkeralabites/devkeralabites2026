@@ -27,10 +27,10 @@ export default async function ProductDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const [product, allProducts] = await Promise.all([
-    getProductBySlugFromDb(slug),
-    getCatalogProducts(),
-  ]);
+  const allProducts = await getCatalogProducts();
+  const product =
+    allProducts.find((item) => item.slug === slug) ??
+    (await getProductBySlugFromDb(slug));
 
   if (!product) {
     notFound();

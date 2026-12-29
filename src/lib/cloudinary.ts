@@ -122,97 +122,96 @@ export async function uploadImageToCloudinary(input: {
 }
 
 /**
- * Extracts the Cloudinary public_id from a delivery URL belonging to the configured cloud.
- * Returns null if the URL is not a Cloudinary upload URL for this cloud.
+ * Extracts the Cloudinary public_id from a res.cloudinary.com delivery URL.
+ * Returns null for non-Cloudinary or local asset URLs.
  */
-export function extractCloudinaryPublicId(imageUrl: string): string | null {
-  const trimmed = imageUrl.trim();
-  if (!trimmed) return null;
-
-  let parsed: URL;
+export function extractCloudinaryPublicId(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed.startsWith("http")) return null;
   try {
-    parsed = new URL(trimmed);
+    const parsed = new URL(trimmed);
+    if (!parsed.hostname.endsWith("cloudinary.com")) return null;
+    const marker = "/image/upload/";
+    const idx = parsed.pathname.indexOf(marker);
+    if (idx === -1) return null;
+
+    const rest = parsed.pathname.slice(idx + marker.length);
+    const segments = rest.split("/").filter(Boolean);
+    if (segments.length === 0) return null;
+
+    // Skip optional transformation segments and optional version segment (v123456...)
+    let startIdx = 0;
+    for (let i = 0; i < segments.length; i++) {
+      if (/^v\d+$/.test(segments[i])) {
+        startIdx = i + 1;
+        break;
+      }
+      // Transformation segments typically contain commas or underscores like c_fill,w_400
+      if (i === 0 && segments[i].includes(",") && segments.length > 1) {
+        startIdx = 1;
+      }
+    }
+
+    const publicSegments = segments.slice(startIdx);
+    if (publicSegments.length === 0) return null;
+    const joined = decodeURIComponent(publicSegments.join("/"));
+    return joined.replace(/\.[^/.]+$/, "");
   } catch {
     return null;
   }
-
-  if (parsed.hostname !== "res.cloudinary.com") return null;
-
-  const { cloudName } = getCloudinaryConfig();
-  const segments = parsed.pathname.split("/").filter(Boolean);
-  // Expected shape: /<cloudName>/image/upload/[transformations/][v<version>/]<publicId>.<ext>
-  if (segments.length < 4) return null;
-  if (cloudName && segments[0] !== cloudName) return null;
-  if (segments[1] !== "image" || segments[2] !== "upload") return null;
-
-  let rest = segments.slice(3);
-  const versionIndex = rest.findIndex((seg) => /^v\d+$/.test(seg));
-  if (versionIndex >= 0) {
-    rest = rest.slice(versionIndex + 1);
-  } else {
-    // Strip leading transformation segments (e.g., "w_800,q_auto") if no version segment exists
-    while (rest.length > 1 && (rest[0].includes(",") || /^[a-z]{1,2}_[^/]+$/.test(rest[0]))) {
-      rest = rest.slice(1);
-    }
-  }
-
-  if (rest.length === 0) return null;
-
-  const joined = rest.map((seg) => decodeURIComponent(seg)).join("/");
-  const lastDot = joined.lastIndexOf(".");
-  const lastSlash = joined.lastIndexOf("/");
-  if (lastDot > lastSlash) {
-    return joined.slice(0, lastDot);
-  }
-  return joined;
 }
 
 /**
- * Deletes an image from Cloudinary by its public_id using signed REST API v1_1.
+ * Deletes a single image from Cloudinary by delivery URL or public_id.
+ * Silently returns false for local paths or when Cloudinary is unconfigured.
  */
 export async function deleteImageFromCloudinary(
-  publicId: string,
+  urlOrPublicId: string,
 ): Promise<boolean> {
-  const trimmedId = publicId.trim();
-  if (!trimmedId) return false;
+  const trimmed = urlOrPublicId.trim();
+  if (!trimmed) return false;
+
+  const publicId = trimmed.startsWith("http")
+    ? extractCloudinaryPublicId(trimmed)
+    : trimmed;
+  if (!publicId || !isCloudinaryConfigured()) return false;
 
   const { cloudName, apiKey, apiSecret } = getCloudinaryConfig();
-  if (!cloudName || !apiKey || !apiSecret || apiSecret === apiKey) {
-    return false;
-  }
-
   const timestamp = String(Math.floor(Date.now() / 1000));
-  const signature = signCloudinaryParams(
-    { public_id: trimmedId, timestamp },
-    apiSecret,
-  );
+  const signature = signCloudinaryParams({ public_id: publicId, timestamp }, apiSecret);
 
   const form = new FormData();
-  form.append("public_id", trimmedId);
+  form.append("public_id", publicId);
   form.append("api_key", apiKey);
   form.append("timestamp", timestamp);
   form.append("signature", signature);
 
-  const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`,
-    {
-      method: "POST",
-      body: form,
-    },
-  );
-
-  const data = (await res.json()) as {
-    result?: string;
-    error?: { message?: string };
-  };
-
-  if (!res.ok) {
-    throw new Error(
-      data.error?.message || `Cloudinary delete failed (${res.status})`,
+  try {
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/destroy`,
+      {
+        method: "POST",
+        body: form,
+      },
     );
+    if (!res.ok) return false;
+    const data = (await res.json()) as { result?: string };
+    return data.result === "ok" || data.result === "not found";
+  } catch {
+    return false;
   }
-
-  return data.result === "ok" || data.result === "not found";
 }
 
+/**
+ * Deletes multiple image URLs from Cloudinary in parallel, ignoring duplicates and failures.
+ */
+export async function deleteImagesFromCloudinary(
+  urls: Array<string | null | undefined>,
+): Promise<void> {
+  const unique = Array.from(
+    new Set(urls.map((u) => u?.trim()).filter((u): u is string => Boolean(u))),
+  );
+  if (unique.length === 0) return;
+  await Promise.allSettled(unique.map((u) => deleteImageFromCloudinary(u)));
+}
 

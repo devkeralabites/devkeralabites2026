@@ -36,7 +36,7 @@ export function HeroHighlightsStrip({ items }: HeroHighlightsStripProps) {
       ref={sectionRef}
       data-no-reveal="true"
       aria-label="Why Kerala Bites"
-      className="relative overflow-hidden border-b border-[rgba(21,59,39,0.22)] bg-[#049D34] px-5 py-7 text-white md:px-[5%] md:py-9"
+      className="relative overflow-hidden border-b border-[rgba(21,59,39,0.22)] bg-green px-5 py-12 text-white md:px-[5%] md:py-16"
     >
       <div
         aria-hidden="true"

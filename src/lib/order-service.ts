@@ -11,7 +11,7 @@ export type CheckoutPayload = {
   state: string;
   pincode: string;
   notes?: string;
-  items: Array<{ productId: number; quantity: number }>;
+  items: Array<{ productId: number; weightLabel?: string; quantity: number }>;
 };
 
 export function generateOrderNumber(): string {
@@ -60,6 +60,10 @@ export function validateCheckoutPayload(
   const items = rawItems
     .map((entry) => ({
       productId: Number((entry as { productId?: unknown }).productId),
+      weightLabel:
+        typeof (entry as { weightLabel?: unknown }).weightLabel === "string"
+          ? String((entry as { weightLabel?: unknown }).weightLabel).trim()
+          : undefined,
       quantity: Math.floor(Number((entry as { quantity?: unknown }).quantity)),
     }))
     .filter(
@@ -100,29 +104,54 @@ export async function buildAuthoritativeOrder(
   const products = await getCatalogProducts();
   const byId = new Map(products.map((p) => [p.id, p]));
 
-  const mergedQuantities = new Map<number, number>();
+  const mergedQuantities = new Map<
+    string,
+    { productId: number; weightLabel?: string; quantity: number }
+  >();
   for (const line of payload.items) {
-    mergedQuantities.set(
-      line.productId,
-      (mergedQuantities.get(line.productId) ?? 0) + line.quantity,
-    );
+    const key = `${line.productId}::${line.weightLabel || ""}`;
+    const existing = mergedQuantities.get(key);
+    mergedQuantities.set(key, {
+      productId: line.productId,
+      weightLabel: line.weightLabel,
+      quantity: (existing?.quantity ?? 0) + line.quantity,
+    });
   }
 
   const resolvedItems: NewOrderRecord["items"] = [];
-  for (const [productId, quantity] of mergedQuantities.entries()) {
-    const product = byId.get(productId);
+  for (const entry of mergedQuantities.values()) {
+    const product = byId.get(entry.productId);
     if (!product) {
-      throw new Error(`Unknown product ID: ${productId}`);
+      throw new Error(`Unknown product ID: ${entry.productId}`);
     }
+    const variants =
+      product.variants && product.variants.length > 0
+        ? product.variants
+        : [
+            {
+              weightLabel: product.weightLabel,
+              price: product.price,
+              compareAtPrice: product.compareAtPrice,
+              stock: product.stock,
+            },
+          ];
+    const variant =
+      (entry.weightLabel
+        ? variants.find((v) => v.weightLabel === entry.weightLabel)
+        : undefined) ?? variants[0];
+
     resolvedItems.push({
       productId: product.id,
       productSlug: product.slug,
       productName: product.name,
-      productSubtitle: product.subtitle,
+      productSubtitle: variant.weightLabel
+        ? `${product.subtitle.split("·")[0].trim()} · ${variant.weightLabel}`
+        : product.subtitle,
       productImage: product.image,
-      unitPriceInr: product.price,
-      quantity,
-      lineTotalInr: product.price * quantity,
+      weightLabel: variant.weightLabel,
+      unitPriceInr: variant.price,
+      quantity: entry.quantity,
+      lineTotalInr: variant.price * entry.quantity,
     });
   }
 
